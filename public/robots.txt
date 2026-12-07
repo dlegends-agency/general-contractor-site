@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /contractor
+Disallow: /account
+Disallow: /api/
+
+Sitemap: https://texascontractorhub.com/sitemap.xml

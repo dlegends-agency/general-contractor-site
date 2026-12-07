@@ -1,0 +1,25 @@
+node_modules/
+dist/
+.ssr/
+*.tsbuildinfo
+.wrangler/
+
+# secrets
+.env
+.env.*
+!.env.example
+.dev.vars*
+
+# collected business data and run logs (contact details: keep out of git)
+texas-data/
+texas-*.csv
+*.log
+
+# old HVACHelp planning notes
+/2026-11-03_DRIFT_REPORT.md
+/concepts_brief.md
+/design_draft.md
+/existing_state_inventory.md
+
+.claude/settings.local.json
+.DS_Store

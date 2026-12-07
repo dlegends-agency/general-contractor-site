@@ -1,0 +1,39 @@
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
+import { JobFinder } from "@/components/home/JobFinder";
+import { TradeMosaic } from "@/components/home/TradeMosaic";
+import { Process } from "@/components/home/Process";
+import { Urgent } from "@/components/home/Urgent";
+import { RequestBand } from "@/components/home/RequestBand";
+import { ForContractors } from "@/components/home/ForContractors";
+import { Cities } from "@/components/home/Cities";
+import { Questions } from "@/components/home/Questions";
+import { siteConfig } from "@/config/site";
+import { faqs } from "@/config/faq";
+import { faqLd, webPageLd } from "@/lib/schema";
+import { usePageMeta } from "@/lib/use-page-meta";
+
+export default function HomePage() {
+  usePageMeta({
+    title: siteConfig.seo.title,
+    description: siteConfig.seo.description,
+    path: "/",
+    jsonLd: [webPageLd(siteConfig.seo.title, siteConfig.seo.description, "/"), faqLd(faqs)],
+  });
+  return (
+    <>
+      <Header />
+      <main>
+        <JobFinder />
+        <TradeMosaic />
+        <Process />
+        <RequestBand />
+        <Urgent />
+        <ForContractors />
+        <Cities />
+        <Questions />
+      </main>
+      <Footer />
+    </>
+  );
+}
