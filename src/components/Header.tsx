@@ -4,11 +4,10 @@ import { siteConfig, type NavItem } from "@/config/site";
 import { Logo } from "@/components/Logo";
 import { OpenFormButton } from "@/components/OpenFormButton";
 import { MobileNavigation } from "@/components/MobileNavigation";
-import { buttonClass } from "@/components/ui/Button";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import { useSignedIn } from "@/lib/use-signed-in";
 
-/** Two tiers: a brand row with the account actions, then a navy menu bar that stays on screen while scrolling. */
+/** A slim account bar, then one sticky row: logo, menu and the main action. */
 export function Header() {
   const { nav, contact } = siteConfig;
   const { pathname, hash } = useLocation();
@@ -22,42 +21,51 @@ export function Header() {
     navigate("/");
   }
   const isActive = (href: string) => (href.includes("#") ? pathname === "/" && hash === href.slice(1) : href === "/" ? pathname === "/" && !hash : pathname.startsWith(href));
-  const account = "hidden items-center gap-1.5 px-2 text-sm font-semibold text-navy hover:text-primary md:inline-flex";
+  const utility = "inline-flex items-center gap-1.5 text-slate-200 hover:text-white";
+  // The logo already links home.
+  const menu = items.filter((item) => item.href !== "/");
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white xl:static">
-        <div className="mx-auto flex max-w-site items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-6 sm:py-2.5 xl:py-4">
-          <Link to="/" className="shrink-0" aria-label={`${siteConfig.brand.name} home`}><Logo className="!h-9 sm:!h-14 xl:!h-24" /></Link>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="hidden bg-navy text-xs font-medium md:block">
+        <div className="mx-auto flex max-w-site items-center justify-between gap-4 px-6 py-2">
+          <p className="text-slate-300">Connecting Texans with independent local contractors</p>
+          <div className="flex items-center gap-6">
             {contact.phone && contact.phoneHref && (
-              <a href={contact.phoneHref} className={account}><Phone className="size-4" aria-hidden /> {contact.phone}</a>
+              <a href={contact.phoneHref} className={utility}><Phone className="size-3.5" aria-hidden /> {contact.phone}</a>
             )}
+            <Link to="/directory/add" className={utility}>List your business</Link>
             {signedIn ? (
-              <button type="button" onClick={logout} className={account}>Logout</button>
+              <button type="button" onClick={logout} className={utility}>Logout</button>
             ) : (
-              <Link to="/account/login" className={account}><UserRound className="size-4" aria-hidden /> Login</Link>
+              <Link to="/account/login" className={utility}><UserRound className="size-3.5" aria-hidden /> Sign in</Link>
             )}
-            <span className="hidden lg:block"><Link to="/directory/add" className={buttonClass("secondary", "!border-2 !border-navy !py-2 text-sm")}>List your business</Link></span>
+          </div>
+        </div>
+      </div>
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-site items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-6">
+          <Link to="/" className="shrink-0" aria-label={`${siteConfig.brand.name} home`}><Logo className="!h-9 sm:!h-12" /></Link>
+          <nav aria-label="Primary" className="hidden self-stretch xl:flex">
+            <ul className="flex items-stretch gap-7">
+              {menu.map((item) => (
+                <li key={item.href} className="flex">
+                  <Link to={item.href} aria-current={isActive(item.href) ? "page" : undefined}
+                    className={`-my-3 flex items-center border-b-2 pt-0.5 text-sm font-medium whitespace-nowrap transition-colors ${isActive(item.href) ? "border-primary text-primary" : "border-transparent text-slate-700 hover:text-navy"}`}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <OpenFormButton ariaLabel="Get matched with a contractor" className="!px-3 !py-2.5 text-sm whitespace-nowrap sm:!px-5">
-              <span className="sm:hidden">Find Help</span><span className="hidden sm:inline">Get Matched</span> <ArrowRight className="hidden size-4 sm:block" aria-hidden />
+              <span className="sm:hidden">Find Help</span><span className="hidden sm:inline">Get matched</span> <ArrowRight className="hidden size-4 sm:block" aria-hidden />
             </OpenFormButton>
             <MobileNavigation items={items} signedIn={signedIn} onLogout={logout} />
           </div>
         </div>
       </header>
-      <nav aria-label="Primary" className="sticky top-0 z-40 hidden border-b-4 border-primary bg-navy xl:block">
-        <ul className="mx-auto flex max-w-site px-6">
-          {items.map((item) => (
-            <li key={item.href}>
-              <Link to={item.href} aria-current={isActive(item.href) ? "page" : undefined}
-                className={`block px-5 py-3 text-sm font-bold tracking-wide whitespace-nowrap uppercase transition-colors ${isActive(item.href) ? "bg-primary text-white" : "text-slate-200 hover:bg-white/10 hover:text-white"}`}>
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
     </>
   );
 }

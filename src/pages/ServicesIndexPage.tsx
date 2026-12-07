@@ -25,7 +25,7 @@ export default function ServicesIndexPage() {
               <Link to={servicePath(s.slug)} className="group flex gap-5 py-6">
                 <Photo src={serviceImage(s.slug)} alt="" width={800} height={500} loading="lazy" decoding="async" className="size-24 shrink-0 object-cover sm:h-32 sm:w-44" />
                 <span>
-                  <h2 className="text-lg font-black text-navy uppercase group-hover:text-primary">{s.name}</h2>
+                  <h2 className="text-lg font-bold text-navy group-hover:text-primary">{s.name}</h2>
                   <span className="mt-1 line-clamp-2 block text-sm text-slate-600">{s.metaDescription}</span>
                   <span className="mt-2 block text-sm font-bold text-primary">Read the guide →</span>
                 </span>

@@ -71,7 +71,7 @@ export default function ListingPage() {
     <>
       <Header />
       <main className="bg-surface">
-        <div className="border-b-4 border-primary bg-navy">
+        <div className="bg-navy">
           <div className="mx-auto max-w-site px-4 py-4 sm:px-6">
           <Link to="/directory" className="inline-flex items-center gap-1 text-sm font-semibold text-white">
             <ArrowLeft className="size-4" aria-hidden /> All businesses
@@ -89,7 +89,7 @@ export default function ListingPage() {
             </div>
           ) : (
             <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-            <article className="overflow-hidden border-t-8 border-navy bg-white p-6 shadow-sm sm:p-8 lg:order-2">
+            <article className="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 lg:order-2">
               {(cover || picture) && (
                 <div className="-mx-6 -mt-6 mb-4 sm:-mx-8 sm:-mt-8">
                   <div className="aspect-[16/5] max-h-64 w-full overflow-hidden bg-gradient-to-br from-blue-100 to-slate-200">
@@ -106,7 +106,7 @@ export default function ListingPage() {
                 <VerifiedBadge listing={l} />
                 <LicenseBadge listing={l} />
               </div>
-              <h1 className="mt-1 text-3xl font-black text-navy uppercase">{l.business_name}</h1>
+              <h1 className="mt-1 text-3xl font-bold text-navy">{l.business_name}</h1>
               <GoogleReviews listing={l} />
               <p className="mt-2 flex items-center gap-1.5 text-slate-600">
                 <MapPin className="size-4" aria-hidden />

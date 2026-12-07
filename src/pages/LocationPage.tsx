@@ -58,16 +58,16 @@ export default function LocationPage({ slug }: { slug: string }) {
       <main>
         <PageBanner crumbs={crumbs} image={loc.image} title={<>General Contractor in {locationLabel(loc)}</>}
           text={<>Have a project or repair in {loc.name}? Tell us what you need done and where. We&apos;ll help you look for a suitable independent contractor.</>}>
-          <OpenFormButton className="px-7 py-3.5 uppercase">Find a Contractor in {loc.name}</OpenFormButton>
-          <Link to="/directory" className={buttonClass("secondary", "px-7 py-3.5 uppercase !border-white/40 !bg-transparent !text-white hover:!bg-white/10")}>Browse the directory</Link>
+          <OpenFormButton className="px-7 py-3.5">Find a Contractor in {loc.name}</OpenFormButton>
+          <Link to="/directory" className={buttonClass("secondary", "px-7 py-3.5 !border-white/40 !bg-transparent !text-white hover:!bg-white/10")}>Browse the directory</Link>
         </PageBanner>
 
         <div className="bg-surface bg-blueprint py-14">
           <div className="mx-auto grid max-w-site items-start gap-10 px-4 sm:px-6 lg:grid-cols-[1.4fr_1fr]">
             <LeadCaptureForm id="lead-form" source={loc.slug} title={`Request a Contractor in ${loc.name}`}
               description="Share a few details so we can understand the job and where it is." />
-            <div className="border-t-8 border-primary bg-white p-6">
-              <h2 className="text-xl font-black text-navy uppercase">Building in {loc.name}</h2>
+            <div className="rounded-xl border border-slate-200 bg-white p-6">
+              <h2 className="text-xl font-bold text-navy">Building in {loc.name}</h2>
               <p className="mt-3 text-slate-700">{loc.context}</p>
               <p className="mt-4 flex items-start gap-2 text-sm text-slate-600">
                 <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -79,7 +79,7 @@ export default function LocationPage({ slug }: { slug: string }) {
 
         <section aria-labelledby="loc-services" className="bg-white py-14">
           <div className="mx-auto max-w-site px-4 sm:px-6">
-            <h2 id="loc-services" className="text-3xl font-black text-navy uppercase">Contractor Services in {loc.name}</h2>
+            <h2 id="loc-services" className="text-3xl font-bold text-navy">Contractor Services in {loc.name}</h2>
             <ul className="mt-6 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
               {servicePages.map((p) => (
                 <li key={p.slug} className="border-b border-slate-200">

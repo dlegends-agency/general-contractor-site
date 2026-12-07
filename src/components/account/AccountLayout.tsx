@@ -48,11 +48,11 @@ export default function AccountLayout() {
     <>
       <Header />
       <main className="bg-surface">
-        <div className="border-b-4 border-primary bg-navy">
+        <div className="bg-navy">
           <div className="mx-auto max-w-site px-4 pt-10 sm:px-6">
             <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
               <div>
-                <h1 className="text-3xl font-black text-white uppercase sm:text-4xl">My account</h1>
+                <h1 className="text-3xl font-bold text-white sm:text-4xl">My account</h1>
                 {value && <p className="mt-1 text-sm text-slate-300">Signed in as {value.name ? `${value.name} · ` : ""}{value.email}</p>}
               </div>
               <div className="flex gap-3">
@@ -66,7 +66,7 @@ export default function AccountLayout() {
                   const active = href === "/account" ? pathname === href : pathname.startsWith(href);
                   return (
                     <Link key={href} to={href} aria-current={active ? "page" : undefined}
-                      className={`flex shrink-0 items-center gap-2 px-5 py-3 text-sm font-bold uppercase ${active ? "bg-primary text-white" : "bg-white/10 text-slate-200 hover:bg-white/20"}`}>
+                      className={`flex shrink-0 items-center gap-2 px-5 py-3 text-sm font-bold ${active ? "bg-primary text-white" : "bg-white/10 text-slate-200 hover:bg-white/20"}`}>
                       <Icon className="size-4" aria-hidden /> {label}
                       {href === "/account/messages" && unread > 0 && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-primary" aria-label={`${unread} unread`}>{unread}</span>}
                     </Link>

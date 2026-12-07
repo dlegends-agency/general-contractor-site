@@ -33,7 +33,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="w-full space-y-4 border border-t-8 border-slate-200 border-t-navy bg-white p-6 shadow-xl shadow-blue-900/10 sm:p-8">
+    <form onSubmit={onSubmit} className="w-full space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xl shadow-blue-900/10 sm:p-8">
       <h1 className="text-2xl font-bold text-navy">Admin sign in</h1>
       {!isSupabaseConfigured && (
         <p className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">

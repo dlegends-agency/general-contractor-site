@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 
-/** Spread onto an element to fade it in when it scrolls into view. i staggers siblings (0 to 3). */
-export const reveal = (i = 0) => ({
-  "data-reveal": "",
+/** Spread onto an element to fade it in when it scrolls into view. i staggers siblings (0 to 3); from picks the direction (default: from below). */
+export const reveal = (i = 0, from: "" | "left" | "right" | "zoom" = "") => ({
+  "data-reveal": from,
   style: { "--d": `${(i % 4) * 90}ms` } as CSSProperties,
 });
 
