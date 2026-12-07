@@ -45,7 +45,7 @@ export function LeadCaptureForm({
 
   return (
     <section id={id} aria-labelledby={showHeader ? `${id}-title` : labelledBy} className="scroll-mt-24">
-      <div className="border-t-8 border-navy bg-white p-5 shadow-2xl shadow-blue-900/10 sm:p-8">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-blue-900/10 sm:p-8">
         {showHeader && (
           <div className="mb-6">
             <h2 id={`${id}-title`} className="text-2xl font-bold text-navy sm:text-3xl">{title}</h2>
@@ -59,7 +59,7 @@ export function LeadCaptureForm({
               {stepTitles.map((t, i) => (
                 <li key={t} className="flex-1" aria-current={i === step ? "step" : undefined}>
                   <span aria-hidden className={`block h-2 transition-colors duration-300 ${i < step ? "bg-navy" : i === step ? "bg-primary" : "bg-slate-200"}`} />
-                  <span aria-hidden className={`mt-1.5 hidden text-xs uppercase sm:block ${i === step ? "font-bold text-navy" : "text-slate-500"}`}>{t}</span>
+                  <span aria-hidden className={`mt-1.5 hidden text-xs sm:block ${i === step ? "font-bold text-navy" : "text-slate-500"}`}>{t}</span>
                   <span className="sr-only">{`${t}${i < step ? " (completed)" : i === step ? " (current step)" : ""}`}</span>
                 </li>
               ))}

@@ -36,10 +36,13 @@ export function MobileNavigation({ items, signedIn, onLogout }: { items: NavItem
               </li>
             ))}
             <li>
+              <Link to="/directory/add" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-3 text-base font-medium text-navy hover:bg-slate-50">List your business</Link>
+            </li>
+            <li>
               {signedIn ? (
                 <button type="button" onClick={() => { setOpen(false); onLogout(); }} className="block w-full rounded-lg px-3 py-3 text-left text-base font-medium text-navy hover:bg-slate-50">Logout</button>
               ) : (
-                <Link to="/account/login" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-3 text-base font-medium text-navy hover:bg-slate-50">Login</Link>
+                <Link to="/account/login" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-3 text-base font-medium text-navy hover:bg-slate-50">Sign in</Link>
               )}
             </li>
           </ul>

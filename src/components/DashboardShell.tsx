@@ -33,12 +33,12 @@ export function DashboardShell({ area, label, items, root, identity, actions, ch
       <header className="bg-navy">
         <div className="mx-auto flex max-w-[96rem] flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 sm:px-6">
           <Link to="/" aria-label={`${siteConfig.brand.name} home`} className="bg-white px-3 py-1.5"><Logo className="!h-9 sm:!h-11" /></Link>
-          <p className="bg-primary px-2.5 py-1 text-xs font-black tracking-[0.18em] text-white uppercase">{area}</p>
+          <p className="bg-primary px-2.5 py-1 text-xs font-bold tracking-[0.18em] text-white uppercase">{area}</p>
           {identity && <div className="min-w-0 text-sm text-slate-300">{identity}</div>}
           <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>
         </div>
       </header>
-      <nav aria-label={label} className="sticky top-0 z-30 border-b-4 border-primary bg-white shadow-sm">
+      <nav aria-label={label} className="sticky top-0 z-30 border-b border-slate-200 bg-white shadow-sm">
         <ul className="mx-auto flex max-w-[96rem] overflow-x-auto px-2 sm:px-4 xl:flex-wrap">
           {items.map(({ href, label: text, icon: Icon, count }) => {
             const active = href === root ? pathname === href : pathname.startsWith(href);

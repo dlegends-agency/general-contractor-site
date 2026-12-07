@@ -107,7 +107,7 @@ export function AuthPage({ audience }: { audience: Audience }) {
         <nav aria-label="Account type" className="grid grid-cols-2">
           {([["customer", "Customer", "/account/login"], ["contractor", "Contractor", "/contractor/login"]] as const).map(([key, label, href]) => (
             <Link key={key} to={href} replace aria-current={audience === key ? "page" : undefined}
-              className={`border-b-4 px-4 py-3 text-center text-sm font-bold uppercase transition-colors ${audience === key ? "border-primary bg-navy text-white" : "border-slate-200 bg-surface text-slate-600 hover:text-navy"}`}>
+              className={`border-b-4 px-4 py-3 text-center text-sm font-bold transition-colors ${audience === key ? "border-primary bg-navy text-white" : "border-slate-200 bg-surface text-slate-600 hover:text-navy"}`}>
               {label}
             </Link>
           ))}

@@ -3,9 +3,9 @@ import type { LeadStatus } from "@/lib/types";
 
 export function PageTitle({ title, description, children }: { title: string; description?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b-2 border-navy pb-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-black text-navy uppercase sm:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-bold text-navy sm:text-3xl">{title}</h1>
         {description && <p className="mt-1 max-w-3xl text-sm text-slate-600">{description}</p>}
       </div>
       <div className="flex flex-wrap gap-2">{children}</div>

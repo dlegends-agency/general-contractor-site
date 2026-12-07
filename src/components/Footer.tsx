@@ -19,18 +19,18 @@ const company = [
 
 export function Footer() {
   const { brand, contact, legal } = siteConfig;
-  const heading = "border-b-2 border-primary pb-3 text-sm font-black tracking-[0.15em] text-white uppercase";
+  const heading = "border-b border-white/15 pb-3 text-sm font-bold tracking-[0.15em] text-white uppercase";
   const link = "inline-block py-1 text-sm text-slate-300 hover:text-white";
   const icon = "mt-0.5 size-4 shrink-0 text-accent";
   return (
-    <footer className="border-t-4 border-primary bg-navy text-white">
+    <footer className="bg-navy text-white">
       <div className="mx-auto max-w-site px-4 sm:px-6">
         <div className="flex flex-col items-start justify-between gap-5 border-b border-white/15 py-10 md:flex-row md:items-center">
           <div>
-            <p className="text-2xl font-black uppercase sm:text-3xl">Got a job? Let&apos;s find your contractor.</p>
+            <p className="text-2xl font-bold sm:text-3xl">Got a job? Let&apos;s find your contractor.</p>
             <p className="mt-2 text-sm text-slate-300">Tell us what you need done and where you are.</p>
           </div>
-          <OpenFormButton className="shrink-0 px-7 py-3.5 uppercase">
+          <OpenFormButton className="shrink-0 px-7 py-3.5">
             Start a request <ArrowRight className="size-4" aria-hidden />
           </OpenFormButton>
         </div>

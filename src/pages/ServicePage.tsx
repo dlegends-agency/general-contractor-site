@@ -41,20 +41,20 @@ export default function ServicePage({ slug }: { slug: string }) {
       <Header />
       <main>
         <PageBanner crumbs={crumbs} image={serviceImage(page.slug)} title={page.h1} text={page.intro}>
-          <OpenFormButton issue={page.issue} className="px-7 py-3.5 uppercase">Request help</OpenFormButton>
+          <OpenFormButton issue={page.issue} className="px-7 py-3.5">Request help</OpenFormButton>
         </PageBanner>
 
         <div className="mx-auto grid max-w-site items-start gap-10 bg-white px-4 py-12 sm:px-6 lg:grid-cols-[18rem_1fr]">
           <aside className="space-y-6 lg:sticky lg:top-20">
-            <nav aria-label="On this page" className="border-t-4 border-navy bg-surface p-5">
-              <p className="font-black text-navy uppercase">On this page</p>
+            <nav aria-label="On this page" className="rounded-xl border border-slate-200 bg-surface p-5">
+              <p className="font-bold text-navy">On this page</p>
               <ul className="mt-3 space-y-2 text-sm">
                 {page.sections.map((s) => <li key={s.id}><a href={`#${s.id}`} className="text-slate-700 hover:text-primary">{s.heading}</a></li>)}
                 <li><a href="#faq" className="text-slate-700 hover:text-primary">Frequently asked questions</a></li>
               </ul>
             </nav>
             <div className="bg-primary p-5 text-white">
-              <p className="font-black uppercase">Need this done?</p>
+              <p className="font-bold">Need this done?</p>
               <p className="mt-1 text-sm">Tell us about the job at your address.</p>
               <OpenFormButton issue={page.issue} variant="secondary" className="mt-4 w-full !border-0">Get matched</OpenFormButton>
             </div>
@@ -62,7 +62,7 @@ export default function ServicePage({ slug }: { slug: string }) {
           <article className="max-w-3xl space-y-10">
             {page.sections.map((s) => (
               <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`}>
-                <h2 id={`${s.id}-h`} className="border-l-8 border-primary pl-4 text-2xl font-black text-navy">{s.heading}</h2>
+                <h2 id={`${s.id}-h`} className="border-l-4 border-primary pl-4 text-2xl font-bold text-navy">{s.heading}</h2>
                 {s.paragraphs.map((p, i) => <p key={i} className="mt-3 text-lg leading-relaxed text-slate-700">{p}</p>)}
                 {s.bullets && <ul className="mt-3 list-disc space-y-1.5 pl-6 text-lg text-slate-700">{s.bullets.map((b) => <li key={b}>{b}</li>)}</ul>}
               </section>

@@ -63,8 +63,8 @@ export default function DirectoryPage() {
           text="Browse independent contractors and trade businesses by location and service. Listings are submitted by the businesses. We don't verify licensing, insurance or availability, so confirm these directly before hiring." />
 
         <div className="mx-auto grid max-w-site items-start gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[18rem_1fr]">
-          <form role="search" onSubmit={(e) => e.preventDefault()} className="grid gap-3 border-t-8 border-navy bg-white p-5 shadow-sm lg:sticky lg:top-20">
-            <p className="font-black text-navy uppercase">Filter results</p>
+          <form role="search" onSubmit={(e) => e.preventDefault()} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-20">
+            <p className="font-bold text-navy">Filter results</p>
             <div className="relative">
               <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-slate-400" aria-hidden />
               <label htmlFor="dir-q" className="sr-only">Search contractors</label>

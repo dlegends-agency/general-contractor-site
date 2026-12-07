@@ -12,8 +12,8 @@ export function AuthShell({ heading, points, image, children }: { heading: strin
       <aside className="relative hidden overflow-hidden bg-navy lg:block">
         <Photo src={image} alt="" width={1600} height={1066} decoding="async" className="absolute inset-0 size-full object-cover opacity-35" />
         <div className="relative flex h-full flex-col justify-end p-12 text-white">
-          <p className="max-w-md text-4xl font-black uppercase">{heading}</p>
-          <ul className="mt-6 space-y-3 border-t-4 border-primary pt-6">
+          <p className="max-w-md text-4xl font-bold">{heading}</p>
+          <ul className="mt-6 space-y-3 border-t border-white/25 pt-6">
             {points.map((p) => <li key={p} className="flex items-start gap-3"><Check className="mt-1 size-5 shrink-0 text-accent" strokeWidth={3} aria-hidden /> {p}</li>)}
           </ul>
         </div>

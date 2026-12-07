@@ -1,6 +1,7 @@
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { JobFinder } from "@/components/home/JobFinder";
+import { TradeTicker } from "@/components/home/TradeTicker";
 import { TradeMosaic } from "@/components/home/TradeMosaic";
 import { Process } from "@/components/home/Process";
 import { Urgent } from "@/components/home/Urgent";
@@ -25,6 +26,7 @@ export default function HomePage() {
       <Header />
       <main>
         <JobFinder />
+        <TradeTicker />
         <TradeMosaic />
         <Process />
         <RequestBand />
