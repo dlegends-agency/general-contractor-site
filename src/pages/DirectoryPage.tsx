@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import { Header } from "@/components/Header";
@@ -12,6 +12,9 @@ import { breadcrumbLd, webPageLd } from "@/lib/schema";
 import { usePublishedListings } from "@/lib/directory";
 import { isFeatured } from "@/lib/plans";
 import { usePageMeta } from "@/lib/use-page-meta";
+
+/** Cards drawn at once: thousands together would freeze a phone. */
+const PER_PAGE = 48;
 
 export default function DirectoryPage() {
   usePageMeta({
@@ -30,6 +33,11 @@ export default function DirectoryPage() {
   const city = params.get("city") ?? "";
   const service = params.get("service") ?? "";
   const emergency = params.get("emergency") === "1";
+
+  // How far "Show more" has gone. It starts again when a filter changes.
+  const [more, setMore] = useState({ filters: "", count: PER_PAGE });
+  const filters = params.toString();
+  const count = more.filters === filters ? more.count : PER_PAGE;
 
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -118,9 +126,18 @@ export default function DirectoryPage() {
                 </div>
               </div>
             ) : (
-              <ul className="grid gap-5 md:grid-cols-2">
-                {shown.map((l) => <ListingCard key={l.id} listing={l} />)}
-              </ul>
+              <>
+                <ul className="grid gap-5 md:grid-cols-2">
+                  {shown.slice(0, count).map((l) => <ListingCard key={l.id} listing={l} />)}
+                </ul>
+                {shown.length > count && (
+                  <p className="mt-6 text-center">
+                    <button type="button" onClick={() => setMore({ filters, count: count + PER_PAGE })} className={buttonClass("secondary")}>
+                      Show more ({shown.length - count} left)
+                    </button>
+                  </p>
+                )}
+              </>
             )}
           </div>
 

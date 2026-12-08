@@ -4,7 +4,28 @@ import { locations, type ServiceLocation } from "@/config/locations";
 import { publicView, sortByPlan } from "@/lib/plans";
 import type { Listing } from "@/lib/types";
 
-export function usePublishedListings() {
+/** Supabase returns at most this many rows for one request. */
+const PAGE = 1000;
+
+/** Every published row, a page at a time. With `top`, only that many, paid listings first (for a teaser such as the homepage). */
+async function fetchPublished(top?: number): Promise<{ rows: Listing[]; error: boolean }> {
+  const published = () => getSupabaseBrowser().from("listings").select("*").eq("status", "published");
+  if (top) {
+    // "featured" sorts before "free"; premium listings are featured ones with the premium flag.
+    const { data, error } = await published().order("plan").order("premium", { ascending: false }).order("business_name").limit(top);
+    return { rows: (data as Listing[] | null) ?? [], error: Boolean(error) };
+  }
+  const rows: Listing[] = [];
+  for (let from = 0; ; from += PAGE) {
+    // The id breaks ties, so a business is never repeated or skipped between pages.
+    const { data, error } = await published().order("business_name").order("id").range(from, from + PAGE - 1);
+    if (error) return { rows, error: true };
+    rows.push(...(data as Listing[]));
+    if (data.length < PAGE) return { rows, error: false };
+  }
+}
+
+export function usePublishedListings(top?: number) {
   const [state, setState] = useState<{ data: Listing[]; loading: boolean; error: boolean }>({
     data: [],
     loading: isSupabaseConfigured,
@@ -12,13 +33,14 @@ export function usePublishedListings() {
   });
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    getSupabaseBrowser()
-      .from("listings")
-      .select("*")
-      .eq("status", "published")
-      .order("business_name")
-      .then(({ data, error }) => setState({ data: sortByPlan(((data as Listing[] | null) ?? []).map(publicView)), loading: false, error: Boolean(error) }));
-  }, []);
+    let cancelled = false;
+    void fetchPublished(top).then(({ rows, error }) => {
+      if (!cancelled) setState({ data: sortByPlan(rows.map(publicView)), loading: false, error });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [top]);
   return state;
 }
 
