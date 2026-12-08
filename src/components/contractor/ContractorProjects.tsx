@@ -26,6 +26,8 @@ function NewProject({ listingId, onDone }: { listingId: string; onDone: (id: str
     const { data, error: err } = await getSupabaseBrowser().from("projects").insert({
       listing_id: listingId, name, client_name: String(f.get("client") ?? "").trim() || null, location: String(f.get("location") ?? "").trim() || null,
       contract_value: value ? Number(value) : null, status: String(f.get("status")),
+      ...(String(f.get("email") ?? "").trim() ? { client_email: String(f.get("email")).trim() } : {}),
+      ...(String(f.get("phone") ?? "").trim() ? { client_phone: String(f.get("phone")).trim() } : {}),
     }).select("id").single();
     setBusy(false);
     if (err || !data) return setError("The project could not be created. Has supabase/schema-projects.sql been run?");
@@ -35,6 +37,8 @@ function NewProject({ listingId, onDone }: { listingId: string; onDone: (id: str
     <form onSubmit={(e) => void submit(e)} className="mb-4 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-6">
       <label className="text-sm font-medium text-slate-700 sm:col-span-2 lg:col-span-3">Project name<input id="np-name" name="name" required maxLength={300} className={`${inputClass} mt-1`} placeholder="Riverside Elementary roof units" /></label>
       <label className="text-sm font-medium text-slate-700 lg:col-span-3">Client (optional)<input id="np-client" name="client" maxLength={200} className={`${inputClass} mt-1`} /></label>
+      <label className="text-sm font-medium text-slate-700 lg:col-span-3">Client email (optional)<input name="email" type="email" maxLength={200} className={`${inputClass} mt-1`} /></label>
+      <label className="text-sm font-medium text-slate-700 lg:col-span-3">Client phone (optional)<input name="phone" type="tel" maxLength={60} className={`${inputClass} mt-1`} /></label>
       <label className="text-sm font-medium text-slate-700 lg:col-span-2">Location (optional)<input id="np-location" name="location" maxLength={300} className={`${inputClass} mt-1`} /></label>
       <label className="text-sm font-medium text-slate-700 lg:col-span-2">Contract value ($) (optional)<input id="np-value" name="value" type="number" min="0" step="0.01" className={`${inputClass} mt-1`} /></label>
       <label className="text-sm font-medium text-slate-700 lg:col-span-2">Status

@@ -36,8 +36,8 @@ if (!key) { console.error("Set GOOGLE_PLACES_API_KEY (Google Cloud > Places API 
 process.on("exit", () => console.log(firecrawlSummary()));
 
 const cities = TEXAS_CITIES.slice(0, Number(arg("cities", TEXAS_CITIES.length)));
-const queries = arg("queries", "HVAC contractor").split(",").map((s) => s.trim()).filter(Boolean);
-const out = arg("out", "texas-hvac-contractors.csv");
+const queries = arg("queries", "general contractor").split(",").map((s) => s.trim()).filter(Boolean);
+const out = arg("out", "texas-contractors.csv");
 const byId = new Map();
 
 for (const city of cities) {
@@ -92,7 +92,7 @@ const total = rows.length;
 const withPhone = rows.filter((r) => r.phone).length;
 const withEmail = rows.filter((r) => r.email).length;
 const complete = rows.filter((r) => r.phone && r.email);
-console.log(`\nTexas HVAC businesses found: ${total}\n  with phone: ${withPhone}\n  with email: ${withEmail}\n  with phone AND email: ${complete.length}`);
+console.log(`\nTexas businesses found: ${total}\n  with phone: ${withPhone}\n  with email: ${withEmail}\n  with phone AND email: ${complete.length}`);
 if (!process.argv.includes("--all")) { rows.length = 0; rows.push(...complete); }
 
 const head = ["Company name", "Address", "City", "State", "ZIP", "Phone", "Email", "Website", "Service category", "Services (from website)", "Google Maps URL"];

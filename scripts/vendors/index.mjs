@@ -88,7 +88,7 @@ if (sb) {
 // 2. Sync each source into gov_vendors.
 async function syncVendors(source, vendors, say, stats) {
   stats.fetched = vendors.length;
-  say(`${vendors.length} HVAC-relevant vendors read.`);
+  say(`${vendors.length} contractor vendors read.`);
   if (!writing) return;
   const startedAt = new Date().toISOString();
   const existing = new Map((await all("gov_vendors", "id,source_id,content_hash", (q) => q.eq("source", source))).map((r) => [r.source_id, r]));
@@ -114,12 +114,12 @@ async function syncVendors(source, vendors, say, stats) {
 
 if (sources.includes("cmbl")) await stage("cmbl", async (say, stats) => {
   const { vendors, total } = await loadCmbl(map, { log: say });
-  say(`${total} active CMBL vendors in the Comptroller's file; ${vendors.length} are Texas HVAC contractors.`);
+  say(`${total} active CMBL vendors in the Comptroller's file; ${vendors.length} are Texas contractors.`);
   await syncVendors("cmbl", vendors, say, stats);
 });
 if (sources.includes("sba") && arg("sba-file")) await stage("sba", async (say, stats) => {
   const { vendors, total } = await importCsv(readFileSync(arg("sba-file"), "utf8"), map);
-  say(`${total} rows in the file; ${vendors.length} are Texas HVAC contractors.`);
+  say(`${total} rows in the file; ${vendors.length} are Texas contractors.`);
   await syncVendors("sba", vendors, say, stats);
 });
 if (sources.includes("sam")) await stage("sam", async (say, stats) => {
@@ -138,16 +138,16 @@ if (!sb) {
 let vendors = [];
 await stage("match", async (say, stats) => {
   vendors = await all("gov_vendors", "*", (q) => q.eq("active", true).neq("status", "rejected"));
-  const bids = await all("gov_bids", "id,naics,state,city,zip,set_aside_code,response_due", (q) => q.or(`response_due.is.null,response_due.gte.${new Date().toISOString()}`));
+  const bids = await all("gov_bids", "id,naics,trades,state,city,zip,set_aside_code,response_due", (q) => q.or(`response_due.is.null,response_due.gte.${new Date().toISOString()}`));
   const since = new Date(Date.now() - 60 * 86400_000).toISOString().slice(0, 10);
-  const permits = await all("public_permits", "id,city,zip,issued_on", (q) => q.gte("issued_on", since));
+  const permits = await all("public_permits", "id,city,zip,issued_on,trade", (q) => q.gte("issued_on", since));
   say(`${vendors.length} vendors, ${bids.length} open bids, ${permits.length} permits from the last 60 days.`);
   // Bids whose NAICS has no NIGP mapping cannot be matched: say so (Admin > Government vendors shows them with a form to add the mapping).
-  const unmapped = [...new Set(bids.map((b) => b.naics).filter((n) => n && targetsFor(n, map).length === 0))];
-  if (unmapped.length) say(`No NIGP mapping for NAICS ${unmapped.slice(0, 15).join(", ")}${unmapped.length > 15 ? "..." : ""}: bids with these codes got no vendor matches.`);
+  const unmapped = [...new Set(bids.map((b) => b.naics).filter((n) => n && targetsFor(n, map).length === 0))]; // these are still matched by trade
+  if (unmapped.length) say(`No NIGP mapping for NAICS ${unmapped.slice(0, 15).join(", ")}${unmapped.length > 15 ? "..." : ""}: bids with these codes were matched by trade only.`);
   const rows = [];
-  for (const b of bids) for (const m of matchVendors(vendors, { kind: "bid", naics: b.naics, state: b.state === "TX" ? "Texas" : b.state, city: b.city, zip: b.zip, setAsideCode: b.set_aside_code }, { map })) rows.push({ vendor_id: m.vendor.id, bid_id: b.id, score: m.score, reasons: m.reasons });
-  for (const p of permits) for (const m of matchVendors(vendors, { kind: "permit", state: "Texas", city: p.city, zip: p.zip }, { map })) rows.push({ vendor_id: m.vendor.id, permit_id: p.id, score: m.score, reasons: m.reasons });
+  for (const b of bids) for (const m of matchVendors(vendors, { kind: "bid", naics: b.naics, trades: b.trades, state: b.state === "TX" ? "Texas" : b.state, city: b.city, zip: b.zip, setAsideCode: b.set_aside_code }, { map })) rows.push({ vendor_id: m.vendor.id, bid_id: b.id, score: m.score, reasons: m.reasons });
+  for (const p of permits) for (const m of matchVendors(vendors, { kind: "permit", trades: [p.trade], state: "Texas", city: p.city, zip: p.zip }, { map })) rows.push({ vendor_id: m.vendor.id, permit_id: p.id, score: m.score, reasons: m.reasons });
   stats.matched = rows.length;
   if (writing) {
     for (const part of chunks(rows.filter((r) => r.bid_id), 500)) must(await sb.from("vendor_matches").upsert(part, { onConflict: "vendor_id,bid_id" }), "save bid matches");

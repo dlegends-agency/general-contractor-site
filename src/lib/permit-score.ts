@@ -5,7 +5,7 @@ export type Tier = "hot" | "warm" | "cold";
 export interface Scored {
   score: number;
   tier: Tier;
-  /** Plain reasons, like "fresh, high value, new system or replacement, in a city we serve". */
+  /** Plain reasons, like "fresh, high value, new work or replacement, in a city we serve". */
   why: string;
   /** The four parts of the score, for the detail view. */
   parts: { label: string; points: number; max: number; reason: string }[];
@@ -46,7 +46,7 @@ const freshness = (age: number | null): Part => {
   return [1, "old"];
 };
 
-/** The project value, out of 25. Most cities leave it blank on HVAC permits, so that scores 0 and the other parts carry the rank. */
+/** The project value, out of 25. Cities often leave it blank, so that scores 0 and the other parts carry the rank. */
 const valuePoints = (v: number | null): Part => {
   if (v === null || !Number.isFinite(v)) return [0, "no value listed"];
   if (v >= 100_000) return [25, "very high value"];
@@ -57,15 +57,16 @@ const valuePoints = (v: number | null): Part => {
   return [3, "very low value"];
 };
 
-const REPLACE = /replac|change[- ]?out|new (system|unit|hvac|install)|install|conversion|new construction|retrofit|upgrade/i;
+const REPLACE = /replac|change[- ]?out|new (system|unit|hvac|install|roof|home|house|building|residence|single|construction)|install|conversion|addition|remodel|renovation|finish[- ]?out|re-?roof|retrofit|upgrade/i;
 const REPAIR = /repair|service|maintenance|fix|tune/i;
-const BIG_JOB = /\b\d+\s*(units?|tons?)\b|complete|multi-?family|building|bldg|new construction|central heat|chiller|rooftop/i;
+const BIG_JOB = /\b\d+\s*(units?|tons?)\b|\b\d{1,3},\d{3}\s*(sq\.?\s*f|sf\b|square feet)|complete|multi-?family|building|bldg|new construction|central heat|chiller|rooftop|whole (home|house)|full (gut|remodel)/i;
 
-/** The kind and size of the job, out of 20: new system or replacement over repair, commercial over residential, bigger over smaller. */
+/** The kind and size of the job, out of 20: new work or replacement over repair, commercial over residential, bigger over smaller. */
 const jobPoints = (p: Pick<PublicPermit, "description" | "permit_type" | "property_class">): Part => {
-  const text = `${p.description ?? ""} ${p.permit_type ?? ""}`;
+  // "Building Permit" is a type of paperwork, not a sign of a big job.
+  const text = `${p.description ?? ""} ${p.permit_type ?? ""}`.replace(/building permit/gi, "");
   let points = REPLACE.test(text) ? 10 : REPAIR.test(text) ? 5 : 6;
-  const reasons = [REPLACE.test(text) ? "new system or replacement" : REPAIR.test(text) ? "repair job" : "HVAC work"];
+  const reasons = [REPLACE.test(text) ? "new work or replacement" : REPAIR.test(text) ? "repair job" : "building work"];
   if (p.property_class === "commercial") {
     points += 6;
     reasons.push("commercial");
@@ -86,7 +87,7 @@ const areaPoints = (city: string, cover: Coverage): Part => {
 
 type Scorable = Pick<PublicPermit, "issued_on" | "value_usd" | "city" | "description" | "permit_type" | "property_class">;
 
-/** Scores one HVAC permit from 0 to 100: freshness (35), project value (25), job type and size (20) and whether we serve the city (20). */
+/** Scores one permit from 0 to 100: freshness (35), project value (25), job type and size (20) and whether we serve the city (20). */
 export function scorePermit(p: Scorable, cover: Coverage, now = Date.now()): Scored {
   const age = ageInDays(p.issued_on, now);
   const raw = [freshness(age), valuePoints(p.value_usd), jobPoints(p), areaPoints(p.city, cover)];

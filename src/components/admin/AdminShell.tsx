@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Activity, BarChart3, CalendarClock, Settings, Building2, ClipboardCheck, ExternalLink, FileText, Landmark, HardHat, MessageSquare, LayoutDashboard, Loader2, LogOut, Users, Mail, UserCog } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { barButton, DashboardShell, type DashboardItem } from "@/components/DashboardShell";
+import { Logo } from "@/components/Logo";
 import { getSupabaseBrowser, isSupabaseConfigured } from "@/lib/supabase";
 import { useAdminCounts } from "@/lib/use-admin-counts";
 
@@ -51,6 +51,7 @@ type State = "loading" | "unconfigured" | "forbidden" | "ready";
 /** Auth + admin guard and navigation. Real access control is enforced by RLS in Supabase. */
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [state, setState] = useState<State>("loading");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -116,18 +117,44 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const items: DashboardItem[] = groups.flatMap((g) => g.items).map((i) => ({ href: i.href, label: i.label, icon: i.icon, count: i.badge ? badges[i.badge] : 0 }));
-
   return (
-    <DashboardShell area="Admin" label="Admin" root="/admin" items={items}
-      identity={<>{name && <p className="truncate font-bold text-white">{name}</p>}<p className="truncate text-xs">{email}</p></>}
-      actions={
-        <>
-          <Link to="/" target="_blank" className={barButton}><ExternalLink className="size-4" aria-hidden /> View site</Link>
-          <button type="button" onClick={signOut} className={barButton}><LogOut className="size-4" aria-hidden /> Sign out</button>
-        </>
-      }>
-      {children}
-    </DashboardShell>
+    <div className="dashboard min-h-screen bg-surface lg:flex">
+      <aside className="border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-b-0">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:px-5 lg:py-6">
+          <Link to="/" aria-label="Texas Contractor Hub home"><Logo className="!h-9 lg:!h-12" /></Link>
+          <p className="hidden lg:mt-1 lg:block">{name && <span className="block truncate text-sm font-semibold text-navy">{name}</span>}<span className="block truncate text-xs text-slate-500">{email}</span></p>
+          <button onClick={signOut} className="flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-navy lg:hidden">
+            <LogOut className="size-4" aria-hidden /> Sign out
+          </button>
+        </div>
+        <nav aria-label="Admin" className="flex gap-3 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:gap-5 lg:overflow-y-auto">
+          {groups.map((g) => (
+            <div key={g.title} className="flex shrink-0 gap-1 lg:flex-col">
+              <p className="hidden px-3 pb-1 text-[0.75rem] font-semibold tracking-wider text-slate-400 uppercase lg:block">{g.title}</p>
+              {g.items.map(({ href, label, icon: Icon, badge }) => {
+                const active = href === "/admin" ? pathname === href : pathname.startsWith(href);
+                const n = badge ? badges[badge] : 0;
+                return (
+                  <Link key={href} to={href} aria-current={active ? "page" : undefined}
+                    className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${active ? "bg-primary/10 text-primary" : "text-slate-700 hover:bg-slate-50"}`}>
+                    <Icon className="size-4" aria-hidden /> {label}
+                    {n > 0 && <span className="ml-auto rounded-full bg-emergency px-1.5 py-0.5 text-[0.75rem] leading-none font-bold text-white tabular-nums" aria-label={`${n} waiting`}>{n > 99 ? "99+" : n}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <div className="hidden border-t border-slate-100 px-3 py-3 lg:block">
+          <Link to="/" target="_blank" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <ExternalLink className="size-4" aria-hidden /> View site
+          </Link>
+          <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <LogOut className="size-4" aria-hidden /> Sign out
+          </button>
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-10">{children}</main>
+    </div>
   );
 }

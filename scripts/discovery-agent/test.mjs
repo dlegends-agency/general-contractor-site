@@ -7,6 +7,7 @@ import { buildKnown, createMemoryDb, isKnown } from "./db.mjs";
 import { validateExtraction } from "./llm.mjs";
 import { mapOsmElement } from "./sources.mjs";
 import { deriveServices, extractFromHtml, parseAddressText, parseRobots, robotsAllows } from "./site.mjs";
+import { osmTagsFor } from "./trades.mjs";
 import { cleanUrl, formatPhone, hostOf, isBlockedHost, isDue, mapConcurrent, parseLocation } from "./util.mjs";
 
 let passed = 0;
@@ -51,7 +52,7 @@ test("util: isDue", () => {
 });
 
 test("robots.txt rules", () => {
-  const g = parseRobots("User-agent: *\nDisallow: /private\nAllow: /private/ok\n\nUser-agent: TexasHVACNetworkBot\nDisallow: /nobots\n");
+  const g = parseRobots("User-agent: *\nDisallow: /private\nAllow: /private/ok\n\nUser-agent: TexasContractorHubBot\nDisallow: /nobots\n");
   assert.ok(!robotsAllows(g, "/nobots/x"));
   assert.ok(robotsAllows(g, "/private/x")); // bot-specific group replaces "*"
   const star = parseRobots("User-agent: *\nDisallow: /private\nAllow: /private/ok\n");
@@ -73,7 +74,7 @@ test("site extraction from HTML", () => {
   assert.equal(r.address.city, "Austin");
   assert.equal(r.hasJsonLd, true);
   assert.ok(r.emergency);
-  assert.ok(r.services.includes("Air Conditioning Repair") && r.services.includes("Heating System Repair") && r.services.includes("Emergency AC Repair"));
+  assert.ok(r.services.includes("Heating & Cooling"));
   assert.ok(r.score >= 4);
   assert.ok(!r.text.includes("IGNORE ALL PREVIOUS"));
   assert.equal(r.contactLink, "/contact");
@@ -126,7 +127,7 @@ test("decide: weak web leads are dropped, LLM veto honored", () => {
   assert.ok(decide(web, { ok: true, pages: ["x"], services: [], emergency: false, score: 0, text: "" }, null, "Austin, TX").drop);
   assert.ok(decide(web, { ok: false, reason: "timeout" }, null, "Austin, TX").drop);
   const osm = { origin: "osm", externalId: "osm:node/2", name: "Maybe", phone: "(512) 555-0111", website: "https://m.com" };
-  assert.ok(decide(osm, { ok: true, pages: ["x"], services: [], emergency: false, score: 9, text: "" }, { isHvac: false }, "Austin, TX").drop);
+  assert.ok(decide(osm, { ok: true, pages: ["x"], services: [], emergency: false, score: 9, text: "" }, { isContractor: false }, "Austin, TX").drop);
 });
 
 test("decide: suppliers are dropped", () => {
@@ -135,9 +136,10 @@ test("decide: suppliers are dropped", () => {
 });
 
 test("llm output validation rejects unsafe values", () => {
-  const out = validateExtraction({ is_hvac_contractor: true, name: "A", phone: "512-555-0142", state: "tx", services: ["Air Conditioning Repair", "Wire me money"], emergency_service: "yes" });
+  const out = validateExtraction({ is_contractor: true, name: "A", phone: "512-555-0142", state: "tx", services: ["Roofing", "Wire me money"], emergency_service: "yes" });
   assert.equal(out.state, "Texas");
-  assert.deepEqual(out.services, ["Air Conditioning Repair"]);
+  assert.deepEqual(out.services, ["Roofing"]);
+  assert.equal(out.isContractor, true);
   assert.equal(out.emergency, false);
   assert.equal(validateExtraction("nope"), null);
 });
@@ -196,6 +198,23 @@ test("email: the search for existing businesses fills only what it finds", async
   assert.deepEqual([...db.state.checked.entries()].sort(), [["candidate:3", false], ["listing:1", true], ["listing:2", false]]);
   const again = await runBackfill(db, { limit: 10, readSiteFn: async () => assert.fail("already checked, so not visited again") });
   assert.equal(again.checked, 0, "businesses already looked at are skipped");
+});
+
+test("every trade: sites are recognised, and the search narrows to the trade asked for", () => {
+  const page = (body) => extractFromHtml(`<html><head><title>Lone Star Co</title></head><body><p>${body}</p></body></html>`);
+  for (const [body, service] of [
+    ["Roof repair and new roofs. Free estimate, licensed roofing.", "Roofing"],
+    ["Licensed plumbers: water heater and drain cleaning. Our services include plumbing.", "Plumbing"],
+    ["Kitchen remodeling, new cabinets and home renovation. Free quote.", "Home Remodeling"],
+    ["Fence and fencing contractor, wood fences.", "Fence & Walls"],
+  ]) {
+    assert.ok(page(body).services.includes(service), service);
+    assert.ok(page(body).score >= 4, service);
+  }
+  assert.ok(page("A history of concrete in Roman construction and masonry. Concrete, concrete, concrete.").score < 4, "an article is not a contractor");
+  assert.equal(page("We sell shoes. Call us today.").score, 0);
+  assert.deepEqual(osmTagsFor("roofing contractor"), ["craft=roofer"]);
+  assert.ok(osmTagsFor("General contractor").includes("craft=plumber") && osmTagsFor("General contractor").includes("craft=hvac"));
 });
 
 await Promise.all(pending);

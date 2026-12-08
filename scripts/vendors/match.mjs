@@ -1,5 +1,5 @@
 // Matches vendors to a government bid or building permit. Pure, so it is tested offline.
-import { DEFAULT_MAP, looksHvac, targetsFor } from "./nigp.mjs";
+import { DEFAULT_MAP, nameTrades, naicsFor, targetsFor, tradeOfRow } from "./nigp.mjs";
 
 export const MATCH_THRESHOLD = 60;
 
@@ -12,12 +12,20 @@ const SET_ASIDE_CLASS = [
 const city = (s) => String(s ?? "").trim().toLowerCase();
 
 /**
- * opp = { kind: "bid" | "permit", naics?, state, city?, zip?, setAsideCode? }. Permits are HVAC permits, so they use NAICS 238220.
- * Returns { score, reasons } or null when the vendor does not fit (wrong state, or its codes are too weak).
+ * opp = { kind: "bid" | "permit", trades?, naics?, state, city?, zip?, setAsideCode? }. `trades` are lead trades: a permit has one, a bid can
+ * have several. Returns { score, reasons } or null when the vendor does not fit (wrong state, or its codes are for other work).
  */
 export function scoreVendor(vendor, opp, map = DEFAULT_MAP) {
-  const reasons = [];
-  const targets = targetsFor(opp.naics || "238220", map);
+  if (!opp.state || !vendor.state || city(opp.state) !== city(vendor.state)) return null; // a vendor must be in the work's state
+  const trades = opp.trades ?? [];
+  const ofTrade = (m) => trades.includes(tradeOfRow(m));
+  // The bid's NAICS rows, narrowed to its trades (238220 is both plumbing and HVAC). With no NAICS rows, every code for the trades.
+  let targets = targetsFor(opp.naics, map);
+  if (trades.length) {
+    const narrowed = targets.filter(ofTrade);
+    if (narrowed.length) targets = narrowed;
+    else if (!targets.length) targets = map.filter(ofTrade);
+  }
   const items = new Set(vendor.nigp_items ?? []);
   const classes = new Set(vendor.nigp_classes ?? []);
   let code = 0;
@@ -30,20 +38,20 @@ export function scoreVendor(vendor, opp, map = DEFAULT_MAP) {
       codeWhy = `NIGP ${m.nigp_class}${m.nigp_item ? `-${m.nigp_item}` : ""}${m.note ? ` (${m.note})` : ""}`;
     }
   }
-  if ((vendor.naics ?? []).some((n) => targets.some((t) => t.naics === n) || n === String(opp.naics))) {
-    if (code < 100) {
-      code = 100;
-      codeWhy = `NAICS ${opp.naics || "238220"} registered`;
-    }
+  const wantedNaics = opp.naics ? [String(opp.naics)] : trades.flatMap(naicsFor);
+  const registered = (vendor.naics ?? []).find((n) => wantedNaics.includes(n));
+  if (registered && code < 100) {
+    code = 100;
+    codeWhy = `NAICS ${registered} registered`;
   }
-  if (looksHvac(vendor.name) && code < 60) {
+  const named = nameTrades(vendor.name).find((t) => trades.includes(t));
+  if (named && code < 60) {
     code = 60;
-    codeWhy = "HVAC in the business name";
+    codeWhy = `${named} in the business name`;
   }
   if (code === 0) return null;
-  if (codeWhy) reasons.push(codeWhy);
+  const reasons = [codeWhy];
 
-  if (!opp.state || !vendor.state || city(opp.state) !== city(vendor.state)) return null; // a vendor must be in the work's state
   let loc = 5;
   if (opp.city && vendor.city && city(opp.city) === city(vendor.city)) {
     loc = 20;

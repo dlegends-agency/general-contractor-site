@@ -174,7 +174,7 @@ function Overview({ ws, notice, steps, blockers, changed, reload, go }: {
             <Fact label="NAICS code">{n?.naics ?? "Not listed"}</Fact>
             <Fact label="Product or service code">{n?.psc ?? "Not listed"}</Fact>
             <Fact label="Contract value">{ws.contract_value !== null ? usd(ws.contract_value) : "Not set"}</Fact>
-            {n?.relevance && <div className="sm:col-span-2 lg:col-span-2"><Fact label="Counted as HVAC work because">{n.relevance}</Fact></div>}
+            {n?.relevance && <div className="sm:col-span-2 lg:col-span-2"><Fact label={n.trades?.length ? `Why it matches (${n.trades.join(", ")})` : "Why it matches"}>{n.relevance}</Fact></div>}
           </dl>
           {(n?.summary || n?.description || ws.notes) && (
             <div className="mt-4 border-t border-slate-100 pt-3">
@@ -596,12 +596,12 @@ function Proposal({ ws, blockers, reload }: { ws: BidWorkspace; blockers: number
         <div role="status">{msg && <p className={`text-sm font-medium ${msg.ok ? "text-green-700" : "text-red-700"}`}>{msg.text}</p>}</div>
       </div>
 
-      <Card title="Draft with the AI agent" className="xl:sticky xl:top-28">
+      <Card title="Draft with the AI agent" className="xl:sticky xl:top-4">
         <label className="block text-xs font-semibold text-slate-600">What to write
           <select value={kind} onChange={(e) => setKind(e.target.value)} className={`${input} mt-1`}>{SECTION_CHOICES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
         <label className="mt-2 block text-xs font-semibold text-slate-600">Anything to stress <span className="font-normal text-slate-500">(optional)</span>
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={400} placeholder="Same-week mobilization, our experience with chillers…" className={`${input} mt-1`} />
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={400} placeholder="Same-week mobilization, our experience with similar buildings…" className={`${input} mt-1`} />
         </label>
         <div className="mt-3 flex items-center gap-3">
           <Button onClick={() => void draft()} disabled={busy !== null || closed} className="!rounded-md !px-5 !py-1.5 text-sm">{busy === "draft" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />} Draft with AI</Button>
@@ -629,7 +629,7 @@ function Estimate({ lines }: { lines: ReturnType<typeof useChildRows<BidEstimate
           void lines.add({ kind: String(f.get("kind")), description: String(f.get("description") ?? "").trim(), quantity: Number(f.get("qty")), unit: String(f.get("unit") ?? "").trim() || null, unit_cost: Number(f.get("cost")) }).then((ok) => ok && form.reset());
         }}>
           <L label="Type"><select name="kind" className={input}><option value="labor">Labor</option><option value="material">Material</option><option value="equipment">Equipment</option><option value="other">Other</option></select></L>
-          <L label="Description" className="col-span-2 sm:col-span-1"><input name="description" required maxLength={300} className={input} placeholder="Install crew, 20-ton chiller…" /></L>
+          <L label="Description" className="col-span-2 sm:col-span-1"><input name="description" required maxLength={300} className={input} placeholder="Install crew, roofing materials…" /></L>
           <L label="Qty"><input name="qty" type="number" min="0" step="0.01" defaultValue="1" required className={input} /></L>
           <L label="Unit"><input name="unit" maxLength={30} className={input} placeholder="h, ea" /></L>
           <L label="Unit cost ($)"><input name="cost" type="number" min="0" step="0.01" required className={input} /></L>
@@ -650,7 +650,7 @@ function Estimate({ lines }: { lines: ReturnType<typeof useChildRows<BidEstimate
           </div>
         )}
       </div>
-      <Card title="Cost summary" className="lg:sticky lg:top-16 xl:top-28">
+      <Card title="Cost summary" className="lg:sticky lg:top-4">
         <dl className="space-y-1.5 text-sm">
           {([["Labor", "labor"], ["Materials", "material"], ["Equipment", "equipment"], ["Other", "other"]] as const).map(([label, k]) => <div key={k} className="flex justify-between"><dt className="text-slate-500">{label}</dt><dd className="font-semibold text-navy tabular-nums">{usd(byKind(k))}</dd></div>)}
           <div className="flex justify-between border-t border-slate-200 pt-2 text-base"><dt className="font-bold text-navy">Total</dt><dd className="font-extrabold text-navy tabular-nums">{usd(total)}</dd></div>

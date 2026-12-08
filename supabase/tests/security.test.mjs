@@ -27,7 +27,7 @@ alter default privileges in schema public grant all on functions to anon, authen
 const ORDER = ["schema.sql", "schema-blog-analytics.sql", "schema-contact.sql", "schema-directory.sql", "schema-discovery.sql", "schema-contractors.sql", "schema-permits.sql", "schema-bids.sql", "schema-opportunities.sql", "schema-profiles.sql", "schema-customers.sql", "schema-flow.sql", "schema-messages.sql", "schema-revamp.sql", "schema-myleads.sql", "schema-projects.sql", "schema-bidprep.sql", "schema-bookings.sql", "schema-analytics.sql"];
 const rest0 = readdirSync(new URL("../", import.meta.url)).filter((f) => /^schema-.*\.sql$/.test(f) && !ORDER.includes(f));
 const rest = rest0.filter((f) => f !== "schema-hardening.sql");
-for (const f of [...ORDER, ...rest, "schema-hardening.sql"]) {
+for (const f of [...ORDER, ...rest, "update-2026-11-30-campaign.sql", "update-2026-12-08-reviews.sql", "schema-hardening.sql"]) {
   try { await db.exec(read(f)); } catch (e) { throw new Error(`${f}: ${e.message}`); }
 }
 const q = async (sql, p) => (await db.query(sql, p)).rows;
@@ -71,7 +71,7 @@ const fns = await q(`select p.proname, p.prosecdef,
         pg_get_function_identity_arguments(p.oid) args, p.prorettype::regtype::text ret
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' order by 1`);
 // Signed-out visitors may only call these.
-const ANON_OK = new Set(["track_listing_event", "is_admin", "listing_is_paid", "listing_is_featured", "norm_state", "slugify", "stage_status", "stage_label", "stage_rank", "asks_for_quote", "is_quote_subject"]);
+const ANON_OK = new Set(["track_listing_event", "is_admin", "listing_is_paid", "listing_is_featured", "norm_state", "slugify", "stage_status", "stage_label", "stage_rank", "asks_for_quote", "is_quote_subject", "unsubscribe_email"]); // unsubscribe_email: the stop link in a campaign email, by secret token
 const anonFns = fns.filter((f) => f.anon_ok && f.prosecdef && f.ret !== "trigger" && !ANON_OK.has(f.proname)).map((f) => `${f.proname}(${f.args})`);
 assert.deepEqual(anonFns, [], `security-definer functions that signed-out visitors can run: ${anonFns.join(", ")}`);
 // Trigger functions are never meant to be called by hand.

@@ -78,6 +78,7 @@ $$;
 -- 4. Government bids in this contractor's area ---------------------------------------------------------------
 -- The contracting contacts come back with a name and title only, and the SAM.gov links (which list the contact's details)
 -- stay hidden, until unlocked.
+drop function if exists public.my_bids(); -- its columns changed in update-2026-12-09-lead-trades.sql
 create or replace function public.my_bids()
 returns table (
   id uuid, imported_at timestamptz, notice_id text, title text, solicitation_number text, agency text, department text, office text,
@@ -280,7 +281,7 @@ grant execute on function public.finish_opportunity_digests(uuid[], jsonb) to se
 --   * only an UNLOCKED lead, and only an address that is on that lead (the browser sends which contact, never an address);
 --   * at most 2 emails to the same address from one business per day, and 20 per business per day;
 --   * never to an address on the opt-out list (email_optouts): add an address there to stop all emails to it.
--- Each email goes out From "<Business> via Texas HVAC Network" with Reply-To set to the business, so the answer goes straight to them.
+-- Each email goes out From "<Business> via Texas Contractor Hub" with Reply-To set to the business, so the answer goes straight to them.
 create table if not exists public.opportunity_emails (
   id         bigint generated always as identity primary key,
   created_at timestamptz not null default now(),

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ExternalLink, Globe, Mail, MapPin, Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ageText, scorePermit, type Coverage, type Scored } from "@/lib/permit-score";
-import { PERMIT_CLASS_STYLE, matchDirectory, permitTitle, permitValue, type DirectoryBusiness, type PermitPerson, type PublicPermit } from "@/lib/permits";
+import { PERMIT_CLASS_STYLE, matchDirectory, permitTitle, permitValue, tradeText, type DirectoryBusiness, type PermitPerson, type PublicPermit } from "@/lib/permits";
 import { EmailOpportunity } from "@/components/contractor/EmailOpportunity";
 import { Expandable, Fact, Glance, LockedTag, ScoreDetails, Section, SidePanel, TIER_STYLE, TierColumns, UnlockBox, dayText, searchClass, selectClass, type ComposeInfo, type UnlockInfo } from "./shared";
 
@@ -27,6 +27,7 @@ function Card({ row, onOpen }: { row: Row; onOpen: () => void }) {
       <span className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
         <span className={`rounded-full px-2 py-0.5 font-semibold capitalize ${PERMIT_CLASS_STYLE[p.property_class]}`}>{p.property_class}</span>
         <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{p.city}</span>
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{p.trade}</span>
         {p.unlocked === false ? <LockedTag text="Contact locked" /> : p.unlocked === true && <span className="rounded-full bg-green-50 px-2 py-0.5 font-semibold text-green-800">Unlocked</span>}
         {p.contractor_name && <span className="truncate text-slate-500">{p.contractor_name}</span>}
       </span>
@@ -77,7 +78,7 @@ export function PermitDetail({ row, directory, adminLinks, unlock, compose, onCl
       {proposalTo && compose && (
         <div className="mt-4 flex flex-wrap gap-2">
           <EmailOpportunity kind="permit" itemId={p.id} index={proposalIndex} email={proposalTo.email as string} recipient={proposalTo.name ?? proposalTo.company ?? (proposalTo.email as string)} businessName={compose.businessName}
-            label="Send Project Email Proposal" project={`the HVAC permit ${p.source_id}${p.address ? ` at ${p.address}` : ""}`} defaultSubject={`Proposal: HVAC permit ${p.source_id}${p.address ? ` at ${p.address}` : ""}`.slice(0, 150)} />
+            label="Send Project Email Proposal" project={`the ${tradeText(p.trade)} permit ${p.source_id}${p.address ? ` at ${p.address}` : ""}`} defaultSubject={`Proposal: ${tradeText(p.trade)} permit ${p.source_id}${p.address ? ` at ${p.address}` : ""}`.slice(0, 150)} />
         </div>
       )}
 
@@ -87,6 +88,7 @@ export function PermitDetail({ row, directory, adminLinks, unlock, compose, onCl
         <dl className="mt-3 grid gap-x-6 gap-y-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
           <Fact label="Permit number" value={p.source_id} />
           <Fact label="Permit type" value={p.permit_type} />
+          <Fact label="Trade" value={p.trade} />
           <Fact label="Address" value={[p.address, p.city, p.zip].filter(Boolean).join(", ") || null} />
         </dl>
       </Section>
@@ -131,10 +133,11 @@ interface Props {
   emptyText: ReactNode;
 }
 
-/** HVAC permits ranked Hot, Warm and Cold, with filters and a detail panel. Used by the admin and by business owners. */
+/** Building permits ranked Hot, Warm and Cold, with filters and a detail panel. Used by the admin and by business owners. */
 export function PermitBoard({ permits, error, cover, directory = [], adminLinks = false, startCity = "all", unlock, compose, initialOpenId = null, intro, emptyText }: Props) {
   const [city, setCity] = useState(startCity);
   const [kind, setKind] = useState("all");
+  const [trade, setTrade] = useState("all");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
 
@@ -142,12 +145,13 @@ export function PermitBoard({ permits, error, cover, directory = [], adminLinks 
     const term = q.trim().toLowerCase();
     return permits
       .map((p) => ({ ...p, people: p.people ?? [] }))
-      .filter((p) => (city === "all" || p.city === city) && (kind === "all" || p.property_class === kind)
+      .filter((p) => (city === "all" || p.city === city) && (kind === "all" || p.property_class === kind) && (trade === "all" || p.trade === trade)
         && (!term || `${p.summary} ${p.address ?? ""} ${p.contractor_name ?? ""} ${p.source_id} ${p.people.map((x) => `${x.name ?? ""} ${x.company ?? ""} ${x.phone ?? ""}`).join(" ")}`.toLowerCase().includes(term)))
       .map((p) => ({ p, ...scorePermit(p, cover) }))
       .sort((a, b) => b.score - a.score || (b.p.issued_on ?? "").localeCompare(a.p.issued_on ?? ""));
-  }, [permits, cover, city, kind, q]);
+  }, [permits, cover, city, kind, trade, q]);
   const cityList = [...new Set(permits.map((p) => p.city))].sort();
+  const tradeList = [...new Set(permits.map((p) => p.trade))].sort();
   const latest = permits.reduce((m, p) => (p.imported_at > m ? p.imported_at : m), "");
   const open = openId ? rows.find((r) => r.p.id === openId) ?? null : null;
 
@@ -159,6 +163,12 @@ export function PermitBoard({ permits, error, cover, directory = [], adminLinks 
           <select value={city} onChange={(e) => setCity(e.target.value)} className={selectClass}>
             <option value="all">All cities</option>
             {cityList.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 font-medium text-slate-700">Trade
+          <select value={trade} onChange={(e) => setTrade(e.target.value)} className={selectClass}>
+            <option value="all">All trades</option>
+            {tradeList.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-2 font-medium text-slate-700">Property

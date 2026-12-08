@@ -43,6 +43,9 @@ export interface Project {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  completed_at?: string | null;
+  /** The customer agreed to get text messages. */
+  sms_consent?: boolean;
 }
 
 export interface ProjectTask { id: string; project_id: string; title: string; assignee: string | null; due_on: string | null; done: boolean; created_at: string }

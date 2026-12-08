@@ -17,8 +17,9 @@ export function ConnectGoogle({ listing, reload }: { listing: Listing; reload: (
   const [error, setError] = useState<string | null>(null);
   const connected = Boolean(listing.google_place_id);
 
+  // 404: there is no server code behind /api, which is the case in `npm run dev`.
   const fail = (status: number) =>
-    setError(status === 501 ? "Google ratings aren't switched on yet. Please contact us." : "That didn't work. Please try again.");
+    setError(status === 501 || status === 404 ? "Google ratings aren't switched on yet. Please contact us." : "That didn't work. Please try again.");
 
   async function find() {
     setBusy("find");
@@ -44,7 +45,7 @@ export function ConnectGoogle({ listing, reload }: { listing: Listing; reload: (
       {connected ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-2 text-sm font-medium text-slate-800">
-            <CheckCircle2 className="size-5 text-green-600" aria-hidden /> Connected to your Google listing. Your star rating and review count show on your listing page.
+            <CheckCircle2 className="size-5 text-green-600" aria-hidden /> Connected to your Google listing. Your rating and reviews show on your listing page.
           </p>
           <Button variant="secondary" onClick={() => link(null)} disabled={busy !== null} className="!rounded-md !px-4 !py-1.5 text-sm">
             {busy === "unlink" && <Loader2 className="size-4 animate-spin" aria-hidden />} Disconnect
@@ -52,7 +53,7 @@ export function ConnectGoogle({ listing, reload }: { listing: Listing; reload: (
         </div>
       ) : (
         <>
-          <p className="text-sm text-slate-700">Connect your Google listing so your real star rating and review count appear automatically. You don&apos;t type anything in.</p>
+          <p className="text-sm text-slate-700">Connect your Google listing so your real star rating and reviews appear automatically. You don&apos;t type anything in.</p>
           <Button onClick={find} disabled={busy !== null} className="mt-3 !rounded-md !px-5 !py-2 text-sm">
             {busy === "find" && <Loader2 className="size-4 animate-spin" aria-hidden />} Find my business on Google
           </Button>

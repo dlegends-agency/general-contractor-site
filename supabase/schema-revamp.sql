@@ -163,6 +163,7 @@ $$;
 -- 4. Government bids and procurement: a teaser until unlocked -----------------------------------------------------
 -- Locked: the title, agency, notice type, dates, set-aside, codes, place and summary. Unlocked (paid, or Premium): also the solicitation number,
 -- the description, the street address, the contracting officers with their phone and email, and the SAM.gov links.
+drop function if exists public.my_bids(); -- its columns changed in update-2026-12-09-lead-trades.sql
 create or replace function public.my_bids()
 returns table (
   id uuid, imported_at timestamptz, notice_id text, title text, solicitation_number text, agency text, department text, office text,

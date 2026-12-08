@@ -40,7 +40,7 @@ create table if not exists public.discovery_jobs (
   id            uuid primary key default gen_random_uuid(),
   created_at    timestamptz not null default now(),
   label         text not null check (char_length(label) between 1 and 120),
-  query         text not null default 'HVAC contractor' check (char_length(query) between 2 and 120),
+  query         text not null default 'General contractor' check (char_length(query) between 2 and 120),
   location      text not null check (char_length(location) between 2 and 120),
   max_results   int  not null default 20 check (max_results between 1 and 60),
   frequency     text not null default 'weekly' check (frequency in ('daily', 'weekly', 'manual')),

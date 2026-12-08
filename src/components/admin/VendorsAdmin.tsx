@@ -224,7 +224,7 @@ export function VendorsAdmin() {
                         {v.nigp_items.length > 0 && <>NIGP {v.nigp_items.filter((i) => /^(910-(36|04|17)|936-67|031-)/.test(i)).join(", ") || v.nigp_items.slice(0, 4).join(", ")} · </>}
                         {v.naics.length > 0 && <>NAICS {v.naics.slice(0, 4).join(", ")} · </>}
                         {v.classifications.length > 0 && <>{v.classifications.join(", ")} · </>}
-                        HVAC fit {v.hvac_score} · source updated {v.source_updated_on ?? "n/a"} · first seen {new Date(v.first_seen_at).toLocaleDateString()} · changed {new Date(v.last_changed_at).toLocaleDateString()}
+                        Trade fit {v.hvac_score} · source updated {v.source_updated_on ?? "n/a"} · first seen {new Date(v.first_seen_at).toLocaleDateString()} · changed {new Date(v.last_changed_at).toLocaleDateString()}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">

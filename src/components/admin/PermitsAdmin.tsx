@@ -11,13 +11,13 @@ import { Button } from "@/components/ui/Button";
 import { downloadCsv } from "@/lib/csv-export";
 import { PageTitle, StatStrip } from "./widgets";
 
-/** Lead source 1: HVAC building permits from city open-data portals, ranked Hot, Warm and Cold. Kept apart from the directory and customer requests. */
+/** Lead source 1: building permits from city open-data portals, ranked Hot, Warm and Cold. Kept apart from the directory and customer requests. */
 export function PermitsAdmin() {
   const supabase = getSupabaseBrowser();
   const permits = useLiveQuery<PublicPermit[]>(
     [],
-    () => supabase.from("public_permits").select("*").eq("trade", "HVAC").order("issued_on", { ascending: false, nullsFirst: false }).limit(1000),
-    { key: "permits-hvac", intervalMs: 120_000 },
+    () => supabase.from("public_permits").select("*").order("issued_on", { ascending: false, nullsFirst: false }).limit(1000),
+    { key: "permits", intervalMs: 120_000 },
   );
   // Our directory: where we have contractors, and the contractors we already know (to fill in an email).
   const directory = useLiveQuery<(DirectoryBusiness & { status: string })[]>(
@@ -42,7 +42,7 @@ export function PermitsAdmin() {
 
   return (
     <div className="w-full">
-      <PageTitle title="Permits" description="Lead source 1 of 2: HVAC building permits from city open data. Permits keep a contractor name, phone and email; Fort Worth permits are kept without one (its open data lists no contractor).">
+      <PageTitle title="Permits" description="Lead source 1 of 2: building permits from city open data. Permits keep a contractor name, phone and email; Fort Worth permits are kept without one (its open data lists no contractor).">
         <Button variant="secondary" onClick={exportContacts} disabled={withContact === 0} className="!py-2 text-sm"><Download className="size-4" aria-hidden /> Export contractors (CSV)</Button>
       </PageTitle>
       <StatStrip items={[

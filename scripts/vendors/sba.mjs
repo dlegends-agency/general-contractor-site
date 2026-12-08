@@ -7,7 +7,7 @@
 import { csvRows } from "../bids/csv.mjs";
 import { cleanEmail } from "../discovery-agent/email.mjs";
 import { cleanUrl, formatPhone, stateName } from "../discovery-agent/util.mjs";
-import { hvacScore, MIN_VENDOR_SCORE } from "./nigp.mjs";
+import { tradeScore, MIN_VENDOR_SCORE, SAM_NAICS } from "./nigp.mjs";
 import { createHash } from "node:crypto";
 
 const ALIASES = {
@@ -71,7 +71,7 @@ export function mapSbaRow(row, header, map, { today = new Date().toISOString().s
     registration: { uei: uei ?? null },
     source_updated_on: today,
   };
-  vendor.hvac_score = hvacScore(vendor, map);
+  vendor.hvac_score = tradeScore(vendor, map);
   return vendor.hvac_score >= MIN_VENDOR_SCORE ? vendor : null;
 }
 
@@ -123,32 +123,40 @@ export function mapSamEntity(e, map, { today = new Date().toISOString().slice(0,
     registration: { uei: reg.ueiSAM, cage: reg.cageCode ?? null, status: reg.registrationStatus ?? null, expires: reg.registrationExpirationDate ?? null },
     source_updated_on: (reg.lastUpdateDate ?? today).slice(0, 10),
   };
-  vendor.hvac_score = hvacScore(vendor, map);
+  vendor.hvac_score = tradeScore(vendor, map);
   return vendor.hvac_score >= MIN_VENDOR_SCORE ? vendor : null;
 }
 
-/** Official SAM.gov API: active Texas registrations listing the HVAC NAICS code. Respects the API's paging; stops at maxPages. */
-export async function fetchSam(map, { apiKey, state = "TX", naics = "238220", maxPages = 20, fetchFn = fetch, log = () => {} } = {}) {
+/**
+ * Official SAM.gov API: active Texas registrations listing a construction NAICS code. SAM.gov limits requests per day, so one run reads at
+ * most maxPages pages in all and the code it starts with changes daily: over several syncs every trade is reached.
+ */
+export async function fetchSam(map, { apiKey, state = "TX", naics = SAM_NAICS, maxPages = 20, day = Math.floor(Date.now() / 86400_000), fetchFn = fetch, log = () => {} } = {}) {
   if (!apiKey) return { vendors: [], total: 0, skipped: "no SAM_API_KEY" };
-  const vendors = [];
+  const all = [naics].flat();
+  const codes = all.map((_, i) => all[(day + i) % all.length]);
+  const found = new Map();
   let total = 0;
-  for (let page = 0; page < maxPages; page++) {
-    const url = `https://api.sam.gov/entity-information/v3/entities?api_key=${encodeURIComponent(apiKey)}&registrationStatus=A&physicalAddressStateOrProvinceCode=${state}&naicsCode=${naics}&includeSections=entityRegistration,coreData,assertions&page=${page}&size=10`;
-    const res = await fetchFn(url, { headers: { "User-Agent": "TexasHVACNetworkBot/1.0 (business directory research)" }, signal: AbortSignal.timeout(60_000) });
-    if (res.status === 429) {
-      log("SAM.gov rate limit reached; stopping here and continuing on the next sync.");
-      break;
+  let pages = 0;
+  codes: for (const code of codes) {
+    for (let page = 0; ; page++) {
+      if (pages++ >= maxPages) break codes;
+      const url = `https://api.sam.gov/entity-information/v3/entities?api_key=${encodeURIComponent(apiKey)}&registrationStatus=A&physicalAddressStateOrProvinceCode=${state}&naicsCode=${code}&includeSections=entityRegistration,coreData,assertions&page=${page}&size=10`;
+      const res = await fetchFn(url, { headers: { "User-Agent": "TexasContractorHubBot/1.0 (business directory research)" }, signal: AbortSignal.timeout(60_000) });
+      if (res.status === 429) {
+        log("SAM.gov rate limit reached; stopping here and continuing on the next sync.");
+        break codes;
+      }
+      if (!res.ok) throw new Error(`SAM.gov answered ${res.status}`);
+      const list = (await res.json()).entityData ?? [];
+      total += list.length;
+      for (const e of list) {
+        const v = mapSamEntity(e, map);
+        if (v) found.set(v.source_id, v);
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+      if (list.length < 10) break;
     }
-    if (!res.ok) throw new Error(`SAM.gov answered ${res.status}`);
-    const body = await res.json();
-    const list = body.entityData ?? [];
-    total += list.length;
-    for (const e of list) {
-      const v = mapSamEntity(e, map);
-      if (v) vendors.push(v);
-    }
-    if (list.length < 10) break;
-    await new Promise((r) => setTimeout(r, 1000));
   }
-  return { vendors, total };
+  return { vendors: [...found.values()], total };
 }

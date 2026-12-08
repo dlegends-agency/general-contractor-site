@@ -1,7 +1,7 @@
 -- Run AFTER schema-permits.sql. Supabase: SQL Editor > New query > paste > Run. Safe to re-run.
 -- Two separate lead sources, each in its own table:
 --   public_permits  building permits from city open-data portals (schema-permits.sql)
---   gov_bids        open federal contract notices from SAM.gov for HVAC work in Texas (this file)
+--   gov_bids        open federal contract notices from SAM.gov for contractor work in Texas (this file)
 -- Admins read both. Business owners get their own area's leads through schema-opportunities.sql. Only the importers (scripts/permits, scripts/bids, using the service role key) write to them.
 
 create table if not exists public.gov_bids (
@@ -20,7 +20,7 @@ create table if not exists public.gov_bids (
   set_aside_code      text,
   naics               text,
   psc                 text,
-  relevance           text,                                 -- why it counts as HVAC work
+  relevance           text,                                 -- why it matches its trades
   city                text,
   state               text,
   zip                 text,
@@ -34,6 +34,15 @@ create table if not exists public.gov_bids (
 create index if not exists gov_bids_posted_idx on public.gov_bids (posted_at desc nulls last);
 create index if not exists gov_bids_due_idx on public.gov_bids (response_due);
 create index if not exists gov_bids_city_idx on public.gov_bids (city);
+
+-- The trades a notice is for. Notices saved before this column existed were all HVAC.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'gov_bids' and column_name = 'trades') then
+    alter table public.gov_bids add column trades text[] not null default '{}';
+    update public.gov_bids set trades = '{HVAC}';
+  end if;
+end $$;
 
 -- Who is a business owner: a signed-in user who manages a listing.
 create or replace function public.is_business_owner()

@@ -470,7 +470,7 @@ begin
   insert into public.projects (listing_id, name, description, scope, status, client_name, client_company, client_phone, client_email, location, industry, trade,
                                lead_kind, lead_item_id, contract_value, bid_workspace_id, notes)
   values (w.listing_id, left(w.title, 300), nullif(v_desc, ''), nullif(v_scope, ''), 'awarded', left(nullif(v_name, ''), 200), left(nullif(w.agency, ''), 200), left(nullif(v_phone, ''), 60), left(nullif(v_email, ''), 200),
-          left(nullif(w.location, ''), 300), 'Government contract', 'HVAC',
+          left(nullif(w.location, ''), 300), 'Government contract', 'General',
           case when w.gov_bid_id is null then null else 'bid' end, w.gov_bid_id, v_value, p_ws, left(w.notes, 4000))
   returning id into v_project;
 

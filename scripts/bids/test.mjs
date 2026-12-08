@@ -1,6 +1,6 @@
 // Offline tests for the SAM.gov bids importer. Run: npm run bids:test
 import assert from "node:assert/strict";
-import { columnIndex, hvacReason, isCompleteContact, isoOrNull, keepComplete, mapBid, summarizeBid } from "./classify.mjs";
+import { classifyBid, columnIndex, isCompleteContact, isoOrNull, keepComplete, mapBid, summarizeBid } from "./classify.mjs";
 import { csvRows } from "./csv.mjs";
 import { daysLeft, dueText, bidTitle } from "../../src/lib/bids.ts";
 import { scoreBid } from "../../src/lib/bid-score.ts";
@@ -59,6 +59,7 @@ test("a Texas HVAC solicitation becomes a bid", () => {
   assert.equal(b.response_due, "2026-12-08T23:00:00.000Z");
   assert.deepEqual(b.contacts, [{ name: "Pat Lee", email: "pat.lee@va.gov", phone: "713-555-0100", title: null }]);
   assert.match(b.relevance, /238220/);
+  assert.deepEqual(b.trades, ["HVAC"]);
   assert.equal(b.summary, "Solicitation (service-disabled veteran-owned set-aside): Replace chiller, Houston VA in Houston, TX, due Dec 8, 2026 (Veterans Affairs, Department Of).");
   assert.ok(!b.summary.includes("\n"));
 });
@@ -70,20 +71,26 @@ test("what is dropped", () => {
   assert.equal(mapBid(row({ Type: "Justification" }), cols, { now: NOW }), null);
   assert.equal(mapBid(row({ Type: "Sale of Surplus Property" }), cols, { now: NOW }), null);
   assert.equal(mapBid(row({ ResponseDeadLine: "2026-11-01T00:00:00-05:00" }), cols, { now: NOW }), null, "the deadline has passed");
-  assert.equal(mapBid(row({ NaicsCode: "541715", ClassificationCode: "AC13", Title: "Software research", Description: "Research." }), cols, { now: NOW }), null, "not HVAC");
+  assert.equal(mapBid(row({ NaicsCode: "541715", ClassificationCode: "AC13", Title: "Software research", Description: "Research." }), cols, { now: NOW }), null, "not contractor work");
   assert.equal(mapBid(row({ PostedDate: "2024-01-01 00:00:00" }), cols, { now: NOW }), null, "posted more than a year ago");
   const noDeadline = mapBid(row({ ResponseDeadLine: "" }), cols, { now: NOW });
   assert.equal(noDeadline.response_due, null, "no deadline is kept, shown as none listed");
   assert.equal(mapBid(row({ PopState: "", State: "TX" }), cols, { now: NOW }).state, "TX", "the buyer's state is used when no place of performance is given");
 });
 
-test("HVAC is recognised from the codes or the words", () => {
-  assert.match(hvacReason({ naics: "238220", psc: "", title: "x", description: "" }), /238220/);
-  assert.match(hvacReason({ naics: "333415", psc: "4120", title: "x", description: "" }), /4120/);
-  assert.match(hvacReason({ naics: "", psc: "", title: "Army Enterprise HVAC Modernization", description: "" }), /title/);
-  assert.match(hvacReason({ naics: "236220", psc: "Y1AA", title: "Design-Build Barracks", description: "new barracks including air conditioning and heating" }), /description/);
-  assert.equal(hvacReason({ naics: "236220", psc: "Y1AA", title: "Paint a fence", description: "x ".repeat(2000) + "chiller" }), null, "only the start of a long description is read");
-  assert.equal(hvacReason({ naics: "", psc: "", title: "Chilled water for pie", description: "" }), null);
+test("trades are recognised from the codes or the words", () => {
+  const of = (over) => classifyBid({ naics: "", psc: "", title: "x", description: "", ...over });
+  assert.deepEqual(of({ naics: "238160" }), { trades: ["Roofing"], reason: "NAICS 238160 (roofing contractors)" });
+  assert.deepEqual(of({ naics: "238220", title: "Replace water heater" }).trades, ["Plumbing"], "238220 is split by the words");
+  assert.deepEqual(of({ naics: "238220" }).trades, ["HVAC", "Plumbing"], "and counts for both when they say neither");
+  assert.match(of({ naics: "333415", psc: "4120" }).reason, /4120/);
+  assert.deepEqual(of({ title: "Army Enterprise HVAC Modernization" }), { trades: ["HVAC"], reason: "HVAC work in the title" });
+  assert.deepEqual(of({ naics: "236220", psc: "Y1AA", title: "Design-Build Barracks", description: "new barracks including air conditioning and heating" }).trades, ["General construction", "HVAC"]);
+  assert.deepEqual(of({ psc: "Z2AA", title: "Building 12 upkeep" }).trades, ["General construction"], "building work that names no trade");
+  assert.equal(of({ psc: "Y1LB", title: "Highway 10 work" }), null, "roads are not building work");
+  assert.deepEqual(of({ naics: "236220", title: "Paint the barracks", description: "x ".repeat(2000) + "chiller" }).trades, ["Painting & Flooring", "General construction"], "only the start of a long description is read");
+  assert.equal(of({ naics: "334419", title: "Electrical connectors", description: "Parts with a painted finish and roofing nails." }), null, "buying parts is not contractor work");
+  assert.equal(of({ title: "Chilled water for pie" }), null);
 });
 
 test("dates, summary and title", () => {

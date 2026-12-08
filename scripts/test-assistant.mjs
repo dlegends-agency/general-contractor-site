@@ -175,7 +175,7 @@ assert.deepEqual([r.status, r.data.subject, oa.length], [200, "Retry worked", 2]
 for (const [said, subject, body] of [
   ["Here is your email:\n\n**Subject:** Your AC request\n\nHi Chelsea,\nWe can help.\n\nCool Air Houston", "Your AC request", "Hi Chelsea,\nWe can help.\n\nCool Air Houston"],
   ["```\nSubject: Your AC request\nBody: Hi Chelsea, we can help.\n```", "Your AC request", "Hi Chelsea, we can help."],
-  ["Hi Chelsea, thanks for reaching out about your AC. We can come by tomorrow morning to take a look.", "Your HVAC request", "Hi Chelsea, thanks for reaching out about your AC. We can come by tomorrow morning to take a look."],
+  ["Hi Chelsea, thanks for reaching out about your AC. We can come by tomorrow morning to take a look.", "Your request", "Hi Chelsea, thanks for reaching out about your AC. We can come by tomorrow morning to take a look."],
 ]) {
   reset(); oa = []; oaReplies = [{ choices: [{ finish_reason: "stop", message: { content: said } }] }];
   r = await post(draft, { kind: "lead", id: "L1" }, open);

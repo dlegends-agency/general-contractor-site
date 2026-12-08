@@ -27,7 +27,7 @@ export default function PricingPage() {
       <Header />
       <main className="bg-surface">
         <PageBanner crumbs={crumbs} title="Plans for contractors"
-          text="Get listed for free. Go Featured to show your full business in the directory and pay less for each customer request. Paid plans are advertising: they give your listing more visibility and don't guarantee customer requests or jobs. Building permit and government bid leads currently cover HVAC work only." />
+          text="Get listed for free. Go Featured to show your full business in the directory and pay less for each customer request. Paid plans are advertising: they give your listing more visibility and don't guarantee customer requests or jobs. Building permit and government bid leads are matched to the services on your listing." />
 
         <section className="mx-auto max-w-site px-4 py-12 sm:px-6" aria-labelledby="plans-heading">
           <h2 id="plans-heading" className="sr-only">Plans</h2>

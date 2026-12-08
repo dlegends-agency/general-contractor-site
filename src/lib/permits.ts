@@ -69,6 +69,9 @@ export const PERMIT_CLASS_STYLE: Record<PublicPermit["property_class"], string> 
   unknown: "bg-slate-100 text-slate-600",
 };
 
+/** The trade as it reads inside a sentence: "HVAC", "roofing", "general construction". */
+export const tradeText = (trade: string) => (trade === "HVAC" ? trade : trade.toLowerCase());
+
 /** A short heading for a card: the work in a few words, or the permit type when there is no description. */
 export function permitTitle(p: Pick<PublicPermit, "description" | "permit_type">): string {
   const text = (p.description ?? "")
@@ -78,7 +81,7 @@ export function permitTitle(p: Pick<PublicPermit, "description" | "permit_type">
     .replace(/^(residential|commercial) expedited review\s*-\s*/i, "")
     .replace(/[;,.\s]+$/g, "")
     .trim();
-  if (!text) return p.permit_type ?? "HVAC permit";
+  if (!text) return p.permit_type ?? "Building permit";
   const clipped = text.length > 64 ? `${text.slice(0, 64).replace(/\s+\S*$/, "")}…` : text;
   // ALL CAPS descriptions are common; make them read normally.
   const body = clipped === clipped.toUpperCase() ? clipped.toLowerCase() : clipped;

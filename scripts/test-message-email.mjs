@@ -9,7 +9,7 @@ const LEAD = "11111111-1111-4111-8111-111111111111";
 
 // ---- the email itself
 const mail = renderMessageEmail({ business_name: "Cool <b>Air</b> Houston", customer_name: "Chelsea", issue: "AC Not Cooling", body: "Hi Chelsea,\nI can come <script>x</script> tomorrow." }, "https://site.test/account/messages?lead=1&listing=2");
-assert.equal(mail.subject, "New message from Cool <b>Air</b> Houston about your HVAC request");
+assert.equal(mail.subject, "New message from Cool <b>Air</b> Houston about your request");
 assert.ok(mail.html.includes("Hi Chelsea,\nI can come &lt;script&gt;x&lt;/script&gt; tomorrow."), "the message is shown in full, escaped");
 assert.ok(!mail.html.includes("<script>") && !mail.html.includes("<b>Air</b>"), "nothing from the sender is injected as HTML");
 assert.ok(mail.html.includes("https://site.test/account/messages?lead=1&amp;listing=2") && mail.text.includes("https://site.test/account/messages?lead=1&listing=2"), "a link to read and reply");
@@ -22,7 +22,7 @@ const withSubject = renderMessageEmail({ business_name: "Cool Air Houston", cust
 assert.equal(withSubject.subject, "Your <AC> request: tomorrow 9am");
 assert.ok(withSubject.html.includes("<h1 style=\"margin:0 0 6px;font-size:22px\">Your &lt;AC&gt; request: tomorrow 9am</h1>"), "the subject is the heading, escaped");
 assert.ok(withSubject.html.includes("From <strong>Cool Air Houston</strong>"));
-assert.equal(renderMessageEmail({ business_name: "A", customer_name: "B", issue: "i", body: "b", subject: "   " }, "https://s").subject, "New message from A about your HVAC request", "a blank subject falls back to the default");
+assert.equal(renderMessageEmail({ business_name: "A", customer_name: "B", issue: "i", body: "b", subject: "   " }, "https://s").subject, "New message from A about your request", "a blank subject falls back to the default");
 const injected = renderMessageEmail({ business_name: "X\r\nBcc: evil@x.com", customer_name: "A", issue: "i", body: "b" }, "https://s");
 assert.ok(!/[\r\n]/.test(injected.subject), "no header injection through the subject");
 
@@ -79,7 +79,7 @@ assert.deepEqual(marks(), [{ p_message: 7 }], "recorded as emailed");
 reset(); state.info[0].business_name = 'Bad "Name" <x@evil.com>, Inc'; state.info[0].subject = null;
 await call({ messageId: 7 });
 assert.equal(resend[0].from, "Bad Name x@evil.com Inc via Texas Contractor Hub <onboarding@resend.dev>", "a business name cannot inject another address into the From line");
-assert.equal(resend[0].subject, 'New message from Bad "Name" <x@evil.com>, Inc about your HVAC request', "with no subject the default is used");
+assert.equal(resend[0].subject, 'New message from Bad "Name" <x@evil.com>, Inc about your request', "with no subject the default is used");
 reset(); state.info[0].listing_id = "99999999-9999-4999-8999-999999999999";
 assert.equal((await call({ messageId: 7 })).status, 404, "another business's message cannot be emailed from this account");
 reset(); state.info[0].sender = "customer";

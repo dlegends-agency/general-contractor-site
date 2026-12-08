@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
+import { LEAD_TRADES } from "../../scripts/lead-trades.mjs";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const db = new PGlite();
@@ -47,14 +48,15 @@ await q("update public.public_permits set people = $1::jsonb where source_id = '
 assert.equal((await q("select people->0->>'company' c from public.public_permits where source_id = 'COM-ME-1' and source = 'dallas'"))[0].c, "Team Services", "the people on the permit are kept");
 assert.deepEqual((await q("select people from public.public_permits where source = 'austin' and source_id = '2026-1 MP'"))[0].people, [], "none by default");
 await assert.rejects(() => insert({ source_id: "z", summary: null }), /null value/, "every permit has a summary");
-await assert.rejects(() => insert({ source_id: "p", trade: "Plumbing" }), /hvac_only|trade/, "only HVAC permits are kept");
+await assert.rejects(() => insert({ source_id: "p", trade: "Sign" }), /trade/, "only the site's trades are kept");
 
-// anything that is not HVAC and was saved before the rule existed is removed when the script is run again
-await db.exec("alter table public.public_permits drop constraint public_permits_hvac_only; alter table public.public_permits drop constraint public_permits_trade_check");
-await insert({ source_id: "old-roof", trade: "Roofing" });
+// a database from the HVAC-only version accepts every trade once the script is run again, and keeps what it has
+await db.exec("alter table public.public_permits drop constraint public_permits_trade_check; alter table public.public_permits add constraint public_permits_hvac_only check (trade = 'HVAC')");
 await db.exec(read("schema-permits.sql"));
-assert.equal((await q("select count(*)::int n from public.public_permits where source_id = 'old-roof'"))[0].n, 0, "non-HVAC permits are removed");
-await assert.rejects(() => insert({ source_id: "p2", trade: "Roofing" }), /hvac_only/, "and refused afterwards");
+for (const trade of LEAD_TRADES) await insert({ source_id: `t-${trade}`, trade });
+await db.exec(read("schema-permits.sql"));
+assert.equal((await q("select count(*)::int n from public.public_permits where source_id like 't-%'"))[0].n, LEAD_TRADES.length, "running it again removes nothing");
+await q("delete from public.public_permits where source_id like 't-%'");
 
 // upsert (what the importer does) updates in place
 await q(`insert into public.public_permits (source, source_id, city, trade, summary) values ('dallas','COM-ME-1','Dallas','HVAC','changed')

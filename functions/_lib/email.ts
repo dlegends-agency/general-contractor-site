@@ -72,12 +72,12 @@ export function renderLeadEmail(a: LeadAlert, siteUrl: string): { subject: strin
   const link = `${siteUrl}/contractor/leads?status=new`;
   const settings = `${siteUrl}/contractor`;
   const when = new Date(a.lead_created_at).toUTCString();
-  const subject = `${urgent ? "Urgent: " : ""}New HVAC request: ${issue}`;
+  const subject = `${urgent ? "Urgent: " : ""}New customer request: ${issue}`;
 
   const text = [
     `Hi ${oneLine(a.business_name, 120)},`,
     "",
-    "A customer near you just asked for HVAC help.",
+    "A customer near you just asked for help with a job.",
     `Problem: ${issue}`,
     `Received: ${when}`,
     "",
@@ -92,7 +92,7 @@ export function renderLeadEmail(a: LeadAlert, siteUrl: string): { subject: strin
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;padding:28px">
 <tr><td>
 <p style="margin:0 0 4px;font-size:13px;color:${urgent ? "#c2410c" : "#cf1019"};font-weight:bold">${urgent ? "NEEDS HELP NOW" : "NEW CUSTOMER REQUEST"}</p>
-<h1 style="margin:0 0 16px;font-size:22px">A customer near you needs HVAC help</h1>
+<h1 style="margin:0 0 16px;font-size:22px">A customer near you needs a contractor</h1>
 <p style="margin:0 0 6px;font-size:15px"><strong>Problem:</strong> ${escapeHtml(issue)}</p>
 <p style="margin:0 0 20px;font-size:13px;color:#64748b">Received ${escapeHtml(when)}</p>
 <p style="margin:0 0 20px;font-size:15px;line-height:1.5">This request may also have been sent to other contractors, so a quick reply helps. Open your dashboard to see who it is and unlock their contact details.</p>
@@ -183,7 +183,7 @@ export function renderMessageEmail(a: MessageEmail, link: string): { subject: st
   const business = oneLine(a.business_name, 120);
   const name = oneLine(a.customer_name, 60) || "there";
   const issue = oneLine(a.issue, 160);
-  const subject = oneLine(a.subject ?? "", 150) || `New message from ${business} about your HVAC request`;
+  const subject = oneLine(a.subject ?? "", 150) || `New message from ${business} about your request`;
   const body = a.body.trim().slice(0, 2000);
 
   const text = [

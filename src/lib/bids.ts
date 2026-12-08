@@ -1,4 +1,4 @@
-/** An open federal contract notice from SAM.gov for HVAC work in Texas (see scripts/bids). */
+/** An open federal contract notice from SAM.gov for contractor work in Texas (see scripts/bids). */
 export interface GovBid {
   id: string;
   imported_at: string;
@@ -16,6 +16,8 @@ export interface GovBid {
   naics: string | null;
   psc: string | null;
   relevance: string | null;
+  /** The trades the notice is for, the clearest first. */
+  trades?: string[];
   city: string | null;
   state: string | null;
   zip: string | null;

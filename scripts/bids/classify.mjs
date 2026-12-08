@@ -1,12 +1,41 @@
 // Turns one SAM.gov contract opportunity (a row of the public daily file) into a bid we keep, or drops it.
-// SAM.gov is the federal government's site for contracts it wants to buy. A "bid" here is a notice a local HVAC business could answer.
+// SAM.gov is the federal government's site for contracts it wants to buy. A "bid" here is a notice a local contractor could answer.
 
-/** The federal NAICS code for plumbing, heating and air-conditioning contractors. */
-export const HVAC_NAICS = new Set(["238220"]);
-/** Product and service codes for HVAC: maintenance and repair, installation, and heating and cooling equipment. */
-export const HVAC_PSC = new Set(["J041", "J042", "N041", "N042", "4120", "4130", "4140", "4510", "4520"]);
+/** Federal industry (NAICS) codes of the construction trades. 238220 covers both plumbing and HVAC, so it is split by the words. */
+const NAICS_TRADES = {
+  238110: ["Foundation & Concrete", "poured concrete contractors"],
+  238140: ["Foundation & Concrete", "masonry contractors"],
+  238150: ["Windows & Doors", "glass and glazing contractors"],
+  238160: ["Roofing", "roofing contractors"],
+  238210: ["Electrical", "electrical contractors"],
+  238310: ["Painting & Flooring", "drywall and insulation contractors"],
+  238320: ["Painting & Flooring", "painting contractors"],
+  238330: ["Painting & Flooring", "flooring contractors"],
+  238340: ["Painting & Flooring", "tile and terrazzo contractors"],
+  238910: ["Demolition", "site preparation contractors"],
+  561730: ["Irrigation & Landscaping", "landscaping services"],
+};
+/** Product and service codes that name a trade: maintenance and repair, installation, and equipment. */
+const PSC_TRADES = { J041: "HVAC", J042: "HVAC", N041: "HVAC", N042: "HVAC", 4120: "HVAC", 4130: "HVAC", 4140: "HVAC", 4520: "HVAC", 4510: "Plumbing" };
+/** Construction (Y) and upkeep (Z) of buildings. Roads, dams and utility lines have other letters and are left out. */
+const BUILDING_PSC = /^[YZ][12][A-HJ]/;
 
-const HVAC_WORDS = /\bhvac\b|air[- ]condition|\ba\/c\b|chiller|boiler|furnace|heat pump|cooling tower|air handl|ventilation|refrigerat|heating (and|&) cooling|heating,? ventilat|mini[- ]?split|thermostat|mechanical (system|room|upgrade)/i;
+/** Words that mean the work of a trade. Kept to phrases about work, so that a purchase of parts or supplies does not match. */
+const TRADE_WORDS = [
+  ["HVAC", /\bhvac\b|air[- ]condition|\ba\/c\b|chiller|boiler|furnace|heat pump|cooling tower|air handl|ventilation|refrigerat|heating (and|&) cooling|heating,? ventilat|mini[- ]?split|thermostat|mechanical (system|room|upgrade)/i],
+  ["Plumbing", /plumbing|water heater|sewer (line|repair|replac)|water line|gas line|repip|backflow|restroom (renovat|repair|upgrade)/i],
+  ["Electrical", /electrical (upgrade|repair|system|service|work|panel|distribution|install)|rewir|switchgear|panel (upgrade|replac)|generator (install|repair|replac|maint)|lighting (upgrade|replac|retrofit|install|repair)/i],
+  ["Roofing", /\bre-?roof|\broofs?\b.{0,30}(replac|repair|install)|(replac|repair|install)\w*.{0,30}\broofs?\b|\broofing\b/i],
+  ["Painting & Flooring", /\b(re)?painting\b|\bpaint (the|interior|exterior|building)|floor(ing)? (replac|repair|install|refinish)|(replac|repair|install|refinish)\w*.{0,20}\bfloor(s|ing)?\b|carpet (replac|install)|drywall/i],
+  ["Foundation & Concrete", /foundation repair|\bconcrete (work|repair|replac|slab|pav|pad|sidewalk)|sidewalk (repair|replac)|masonry/i],
+  ["Fence & Walls", /\bfenc(e|ing)\b|retaining wall|perimeter gate/i],
+  ["Windows & Doors", /(replac|repair|install)\w*.{0,30}\b(windows|doors?)\b|\b(window|door)s? (replac|repair|install)/i],
+  ["Pool & Spa", /swimming pool|pool (repair|replaster|renovat|maint|resurfac)/i],
+  ["Solar", /solar (panel|array|power|energy)|photovoltaic/i],
+  ["Demolition", /demolition|\bdemolish/i],
+  ["Irrigation & Landscaping", /landscap|irrigation|grounds maintenance|lawn (care|maint|mow)|mowing|tree (removal|trimming)/i],
+  ["General construction", /renovat|remodel|design[- ]build|general construction|building (repair|addition|upgrade)|tenant improvement|interior alteration/i],
+];
 
 /** Notice types that are still asking for something. Awards, justifications and surplus sales are not leads. */
 const OPEN_TYPES = /solicitation|presolicitation|sources sought|special notice|request for information|combined synopsis/i;
@@ -30,13 +59,38 @@ const clean = (s) => String(s ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\
 const orNull = (s) => clean(s) || null;
 const titleCase = (s) => clean(s).toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 
-/** Whether the notice is HVAC work, and why. */
-export function hvacReason({ naics, psc, title, description }) {
-  if (HVAC_NAICS.has(String(naics))) return "NAICS 238220 (heating and air-conditioning contractors)";
-  if (HVAC_PSC.has(String(psc).toUpperCase())) return `Product and service code ${String(psc).toUpperCase()}`;
-  if (HVAC_WORDS.test(title)) return "HVAC work in the title";
-  if (HVAC_WORDS.test(String(description).slice(0, 1500))) return "HVAC work in the description";
-  return null;
+/** The trades a notice is for (the clearest first) and why, or null when it is not work for any trade on the site. */
+export function classifyBid({ naics, psc, title, description }) {
+  const code = String(naics ?? "").trim();
+  const product = String(psc ?? "").trim().toUpperCase();
+  const head = String(description ?? "").slice(0, 1500);
+  const construction = /^23[68]/.test(code) || code === "561730" || BUILDING_PSC.test(product);
+  const wordsIn = (text) => TRADE_WORDS.filter(([, re]) => re.test(text)).map(([trade]) => trade);
+
+  const trades = new Set();
+  let reason = null;
+  const add = (found, why) => {
+    if (!found.length) return;
+    reason ??= why;
+    for (const t of found) trades.add(t);
+  };
+
+  if (NAICS_TRADES[code]) add([NAICS_TRADES[code][0]], `NAICS ${code} (${NAICS_TRADES[code][1]})`);
+  if (code === "238220") {
+    const named = wordsIn(`${title} ${head}`).filter((t) => t === "HVAC" || t === "Plumbing");
+    add(named.length ? named : ["HVAC", "Plumbing"], "NAICS 238220 (plumbing, heating and air-conditioning contractors)");
+  }
+  if (PSC_TRADES[product]) add([PSC_TRADES[product]], `Product and service code ${product}`);
+  const inTitle = wordsIn(title);
+  add(inTitle, `${inTitle[0]} work in the title`);
+  // A description is only searched for other trades when the notice is a building job; elsewhere a passing mention means little.
+  const inText = wordsIn(head).filter((t) => construction || t === "HVAC");
+  add(inText, `${inText[0]} work in the description`);
+  // Whole-building contractors, and building jobs that name no particular trade.
+  if (/^236/.test(code)) add(["General construction"], `NAICS ${code} (building construction)`);
+  if (!trades.size && construction) add(["General construction"], /^23[68]/.test(code) ? `NAICS ${code} (construction)` : `Product and service code ${product} (building work)`);
+
+  return trades.size ? { trades: [...trades], reason } : null;
 }
 
 /** An ISO date (or null) from the file's several date styles. */
@@ -59,7 +113,7 @@ export function summarizeBid({ noticeType, setAsideCode, title, city, state, res
 }
 
 /**
- * Reads one row of the daily file. Returns a bid, or null when it is not an open Texas HVAC notice.
+ * Reads one row of the daily file. Returns a bid, or null when it is not an open Texas notice for one of the site's trades.
  * `now` is the time to compare the deadline with; a notice whose deadline has passed is dropped.
  */
 /** A usable email address (one @, a dot in the domain, no spaces). */
@@ -89,8 +143,8 @@ export function mapBid(row, c, { state = "TX", now = Date.now(), maxAgeDays = 36
   const naics = clean(row[c.NaicsCode]);
   const psc = clean(row[c.ClassificationCode]);
   const description = clean(row[c.Description]);
-  const reason = hvacReason({ naics, psc, title, description });
-  if (!reason) return null;
+  const match = classifyBid({ naics, psc, title, description });
+  if (!match) return null;
 
   const agency = clean(row[c["Sub-Tier"]]) || clean(row[c["Department/Ind.Agency"]]);
   const city = clean(row[c.PopCity]) || clean(row[c.City]);
@@ -112,7 +166,8 @@ export function mapBid(row, c, { state = "TX", now = Date.now(), maxAgeDays = 36
     set_aside_code: hasSetAside ? setAsideCode : null,
     naics: naics || null,
     psc: psc || null,
-    relevance: reason,
+    trades: match.trades,
+    relevance: match.reason,
     city: city ? titleCase(city) : null,
     state: placeState,
     zip: orNull(row[c.PopZip]) ?? orNull(row[c.ZipCode]),

@@ -3,6 +3,7 @@
 import * as cheerio from "cheerio";
 import { bestEmail, collectEmails } from "./email.mjs";
 import { firecrawlConfig, renderPage } from "./firecrawl.mjs";
+import { SERVICES } from "./trades.mjs";
 import { BOT_NAME, STATES, UA, formatPhone, phoneDigits, sleep } from "./util.mjs";
 
 // ---------------------------------------------------------------- robots.txt
@@ -117,31 +118,21 @@ export function parseAddressText(text) {
   return { street, city, state: m[3], postal: m[4] };
 }
 
-const SERVICE_PATTERNS = [
-  ["Air Conditioning Repair", /air conditioning|a\/c\b|\bac (repair|service|installation|unit)|cooling/i],
-  ["Heating System Repair", /heating|furnace|heat pump|heater/i],
-  ["Commercial HVAC Repair", /commercial/i],
-  ["Thermostat Problems", /thermostat/i],
-];
-const EMERGENCY_RE = /24\s?\/\s?7|24[- ]hour|24 hours|emergency (service|repair|hvac|ac|a\/c|heating|cooling|calls?)/i;
+const EMERGENCY_RE = /24\s?\/\s?7|24[- ]hour|24 hours|emergency (service|repair|hvac|ac|a\/c|heating|cooling|plumb\w*|electric\w*|roof\w*|calls?)/i;
+// Words a business that takes jobs uses; an article or a shop that only mentions building work usually has none of them.
+const FOR_HIRE_RE = /free (estimate|quote)|licensed|insured|our services|request (a |an )?(quote|estimate|service)|schedule (a |an |your )?(service|estimate|consultation)|service areas?|contractor|we (install|repair|build|offer|serve)|call (us|today|now)|24\s?\/\s?7|emergency/i;
 
 export function deriveServices(text) {
-  const services = SERVICE_PATTERNS.filter(([, re]) => re.test(text)).map(([name]) => name);
-  const emergency = EMERGENCY_RE.test(text);
-  if (emergency && services.includes("Air Conditioning Repair")) services.push("Emergency AC Repair");
-  if (emergency && services.includes("Heating System Repair")) services.push("Emergency Furnace Repair");
-  return { services, emergency };
+  return { services: SERVICES.filter((s) => s.re.test(text)).map((s) => s.name), emergency: EMERGENCY_RE.test(text) };
 }
 
-/** How strongly the page reads like an HVAC contractor (0 to about 25). */
-export function hvacScore(text, title = "") {
-  const t = text.toLowerCase();
-  const count = (re) => (t.match(re) ?? []).length;
-  let score =
-    Math.min(count(/\bhvac\b/g), 6) + Math.min(count(/air conditioning|\ba\/c\b|\bac (repair|service|unit|installation)/g), 6) +
-    Math.min(count(/heating|furnace|heat pump/g), 5) + Math.min(count(/duct|thermostat|refrigerant|cooling/g), 4);
-  if (/hvac|air|heat|cool|comfort|furnace/i.test(title)) score += 3;
-  return score;
+/** How strongly the page reads like a contractor of any trade (0 means no building work is mentioned). */
+export function contractorScore(text, title = "") {
+  const hits = (re) => (text.match(new RegExp(re.source, "gi")) ?? []).length;
+  let score = SERVICES.reduce((sum, s) => sum + Math.min(hits(s.re), 4), 0);
+  if (!score) return 0;
+  if (SERVICES.some((s) => s.re.test(title))) score += 3;
+  return FOR_HIRE_RE.test(text) ? score + 2 : Math.min(score, 3);
 }
 
 export function extractFromHtml(html) {
@@ -179,7 +170,7 @@ export function extractFromHtml(html) {
   const address = addressFromJsonLd(ld?.address) ?? parseAddressText(text);
   const { services, emergency } = deriveServices(text);
   const emails = collectEmails($, typeof ld?.email === "string" ? ld.email : null, text);
-  return { title, h1, text, phone, address, emails, ldName: ld?.name ?? null, hasJsonLd: Boolean(ld), services, emergency, score: hvacScore(text, `${title} ${h1}`), contactLink };
+  return { title, h1, text, phone, address, emails, ldName: ld?.name ?? null, hasJsonLd: Boolean(ld), services, emergency, score: contractorScore(text, `${title} ${h1}`), contactLink };
 }
 
 /** A refusal (not signed in, forbidden, slow down, legally blocked) is the site's answer: it is never retried another way. */
