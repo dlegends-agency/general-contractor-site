@@ -46,10 +46,36 @@ export async function searchPlaces(env: Env, query: string): Promise<Candidate[]
   const res = await fetch(`${BASE}/places:searchText`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": env.GOOGLE_PLACES_API_KEY ?? "", "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress" },
-    body: JSON.stringify({ textQuery: query, maxResultCount: 5, regionCode: "US" }),
+    // Many contractors work at the customer's address and show no street address on Google. Search leaves those out unless asked.
+    body: JSON.stringify({ textQuery: query, maxResultCount: 5, regionCode: "US", includePureServiceAreaBusinesses: true }),
   });
   if (!res.ok) throw new Error(`Places search ${res.status}`);
   return parseCandidates(await res.json());
+}
+
+export interface BusinessDetails {
+  business_name: string;
+  city: string;
+  state: string;
+  phone?: string | null;
+}
+
+const plain = (s: string) => s.toLowerCase().replace(/\b(llc|inc|co|corp|ltd)\b/g, "").replace(/[^a-z0-9]/g, "");
+
+/**
+ * Looks for a listing's own business, by phone number and by name and town: Google may hold it under a slightly different name, and a
+ * name search alone fills up with other contractors. Results carrying the listing's name come first; at most 5.
+ */
+export async function findBusiness(env: Env, b: BusinessDetails): Promise<Candidate[]> {
+  const digits = (b.phone ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  const queries = [`${b.business_name} ${b.city} ${b.state}`];
+  // Google asks for the country code and a space when searching by phone number.
+  if (digits.length === 10) queries.unshift(`+1 ${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`);
+  const found = new Map<string, Candidate>();
+  for (const q of queries) for (const c of await searchPlaces(env, q)) if (!found.has(c.id)) found.set(c.id, c);
+  const wanted = plain(b.business_name);
+  const named = (c: Candidate) => (wanted && (plain(c.name).includes(wanted) || (plain(c.name).length > 5 && wanted.includes(plain(c.name)))) ? 0 : 1);
+  return [...found.values()].sort((x, y) => named(x) - named(y)).slice(0, 5);
 }
 
 export interface LiveHours {

@@ -63,20 +63,21 @@ export function ConnectGoogle({ listing, reload }: { listing: Listing; reload: (
       {candidates && (
         <div className="mt-4">
           {candidates.length === 0 ? (
-            <p className="text-sm text-slate-600">We couldn&apos;t find a match for your business name and city. You can still add your Google reviews link below.</p>
+            <p className="text-sm text-slate-600">We couldn&apos;t find a match for your phone number or business name. Check that both are the same as on your Google Business Profile, save, then search again.</p>
           ) : (
             <>
               <p className="text-sm font-semibold text-navy">Which one is your business?</p>
               <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
                 {candidates.map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <span><span className="block font-semibold text-navy">{c.name}</span><span className="text-sm text-slate-600">{c.address}</span></span>
+                    <span><span className="block font-semibold text-navy">{c.name}</span><span className="text-sm text-slate-600">{c.address || "No street address shown on Google"}</span></span>
                     <Button variant="secondary" onClick={() => link(c.id)} disabled={busy !== null} className="!rounded-md !px-4 !py-1.5 text-sm">
                       {busy === c.id && <Loader2 className="size-4 animate-spin" aria-hidden />} This is us
                     </Button>
                   </li>
                 ))}
               </ul>
+              <p className="mt-2 text-sm text-slate-600">Not in this list? Check that your business name and phone number are the same as on your Google Business Profile, save, then search again.</p>
             </>
           )}
         </div>
