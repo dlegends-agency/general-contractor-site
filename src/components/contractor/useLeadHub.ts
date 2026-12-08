@@ -83,6 +83,8 @@ export interface HubItem {
   blurb: string;
   industry: string;
   trade: string;
+  /** Every trade of a bid that covers more than one. */
+  trades?: string[];
   /** Estimated project value in dollars, when the source states one. */
   value: number | null;
   /** Where we found it. */
@@ -109,13 +111,13 @@ export function permitItem(p: PublicPermit, cover: Coverage, plan: PlanId): HubI
   const s = scorePermit(p, cover);
   return {
     key: `permit:${p.id}`, kind: "permit", id: p.id,
-    title: p.summary || "HVAC building permit",
+    title: p.summary || "Building permit",
     place: [p.city, "TX"].filter(Boolean).join(", "),
     when: p.issued_on ?? p.imported_at,
     fact: money(p.value_usd) ?? (p.property_class === "unknown" ? null : p.property_class),
     unlocked: p.unlocked !== false, price: p.unlocked === false ? unlockCost(plan, "permit") : 0, tier: s.tier, score: s.score, urgent: false, city: p.city,
-    subject: p.summary || "HVAC building permit", blurb: [p.permit_type, p.property_class === "unknown" ? null : `${p.property_class} property`].filter(Boolean).join(" · "),
-    industry: p.property_class === "unknown" ? "Construction" : p.property_class === "commercial" ? "Commercial construction" : "Residential construction", trade: p.trade || "HVAC",
+    subject: p.summary || "Building permit", blurb: [p.permit_type, p.property_class === "unknown" ? null : `${p.property_class} property`].filter(Boolean).join(" · "),
+    industry: p.property_class === "unknown" ? "Construction" : p.property_class === "commercial" ? "Commercial construction" : "Residential construction", trade: p.trade,
     value: p.value_usd !== null && Number.isFinite(Number(p.value_usd)) ? Number(p.value_usd) : null, source: "City building permit",
   };
 }
@@ -129,7 +131,7 @@ export function bidItem(b: GovBid, cover: Coverage, plan: PlanId): HubItem {
     when: b.posted_at,
     fact: b.response_due ? `Due ${shortDay(b.response_due)}` : null,
     unlocked: b.unlocked !== false, price: b.unlocked === false ? unlockCost(plan, "bid") : 0, tier: s.tier, score: s.score, urgent: s.daysLeft !== null && s.daysLeft >= 0 && s.daysLeft <= 6, city: b.city,
-    subject: bidTitle(b), blurb: b.summary || "", industry: "Government contract", trade: "HVAC", value: null, source: "Federal contract notice",
+    subject: bidTitle(b), blurb: b.summary || "", industry: "Government contract", trade: b.trades?.[0] ?? "General construction", trades: b.trades, value: null, source: "Federal contract notice",
   };
 }
 

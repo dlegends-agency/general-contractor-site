@@ -10,7 +10,7 @@ export function vendorToListing(v, id, { publish = false } = {}) {
   const services = servicesFor(v);
   const certs = (v.classifications ?? []).filter(Boolean);
   const description = [
-    `${v.name} appears in public government vendor records (${SOURCE_LABEL[v.source] ?? v.source}) for heating, air conditioning and ventilation work.`,
+    `${v.name} appears in public government vendor records (${SOURCE_LABEL[v.source] ?? v.source}) for ${services.length ? services.join(", ").toLowerCase() : "contractor"} work.`,
     certs.length ? `Listed classifications: ${certs.join(", ")}.` : "",
     "This profile was created from public records. The business has not claimed it yet.",
   ].filter(Boolean).join(" ");

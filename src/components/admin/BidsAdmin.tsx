@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { downloadCsv } from "@/lib/csv-export";
 import { PageTitle, StatStrip } from "./widgets";
 
-/** Lead source 2: open federal contract notices from SAM.gov for HVAC work in Texas, ranked Hot, Warm and Cold. */
+/** Lead source 2: open federal contract notices from SAM.gov for contractor work in Texas, ranked Hot, Warm and Cold. */
 export function BidsAdmin() {
   const supabase = getSupabaseBrowser();
   const bids = useLiveQuery<GovBid[]>(
@@ -36,7 +36,7 @@ export function BidsAdmin() {
 
   return (
     <div className="w-full">
-      <PageTitle title="Government bids" description="Lead source 2 of 2: open federal HVAC notices in Texas from SAM.gov. Only notices with a contact name, phone and email are kept.">
+      <PageTitle title="Government bids" description="Lead source 2 of 2: open federal contractor notices in Texas from SAM.gov. Only notices with a contact name, phone and email are kept.">
         <Button variant="secondary" onClick={exportContacts} disabled={withContact === 0} className="!py-2 text-sm"><Download className="size-4" aria-hidden /> Export contacts (CSV)</Button>
       </PageTitle>
       <StatStrip items={[

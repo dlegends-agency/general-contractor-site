@@ -1,6 +1,6 @@
 # Government vendor discovery
 
-Finds HVAC vendors in **official government files**, matches them to the bids and permits the app already collects, and adds the matches to the Local Contractors directory as **unclaimed** listings.
+Finds contractors of every lead trade (see `scripts/lead-trades.mjs`) in **official government files**, matches them to the bids and permits the app already collects, and adds the matches to the Local Contractors directory as **unclaimed** listings.
 
 ## Sources (and why these)
 
@@ -12,7 +12,7 @@ Finds HVAC vendors in **official government files**, matches them to the bids an
 
 ## What happens
 
-1. **Sync**: vendors that look like HVAC contractors (NIGP 910-36 HVAC services, 910-04 duct cleaning, 910-17 controls, 936-67 refrigeration, NAICS 238220, or HVAC in the name) are saved to `gov_vendors` with source, first-seen, last-seen and last-changed dates. Unchanged vendors only get a new last-seen date; changed ones are updated; vendors that left the source file are marked inactive.
+1. **Sync**: vendors that look like contractors (a NIGP or NAICS code in the map in `nigp.mjs`, or a trade in the business name) are saved to `gov_vendors` with source, first-seen, last-seen and last-changed dates. Unchanged vendors only get a new last-seen date; changed ones are updated; vendors that left the source file are marked inactive.
 2. **Match**: `naics_nigp_map` turns a bid's NAICS code (permits count as NAICS 238220) into the NIGP codes that fit. A vendor scores on code fit (70%), location (same city, nearby ZIP, same state) and set-aside qualification. Score 60+ is saved to `vendor_matches` with the reasons. Edit the map in the database to change it.
 3. **Import**: matched vendors become listings with `source = 'vendor'`, `unclaimed = true`, status **pending** (set `VENDOR_AUTO_PUBLISH=1` to publish directly). Duplicates (same phone, website host, email, or name + city) are linked to the existing listing and never changed. A later sync refreshes a listing only while it is unclaimed.
 

@@ -33,7 +33,7 @@ export function DiscoveryAdmin() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [form, setForm] = useState({ location: "", query: "HVAC contractor", max: "20", frequency: "weekly" });
+  const [form, setForm] = useState({ location: "", query: "General contractor", max: "20", frequency: "weekly" });
   const [formError, setFormError] = useState<string | null>(null);
 
   const jobById = useMemo(() => new Map(jobsQ.data.map((j) => [j.id, j])), [jobsQ.data]);
@@ -166,7 +166,7 @@ export function DiscoveryAdmin() {
       <div className="mb-6 flex gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-slate-700">
         <Info className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
         <p>
-          The <strong>discovery agent</strong> is free to run: it looks up HVAC businesses on OpenStreetMap (and web search when configured), then visits each business&apos;s
+          The <strong>discovery agent</strong> is free to run: it looks up contractors on OpenStreetMap (and web search when configured), then visits each business&apos;s
           <strong> own website</strong> to confirm the phone, address and services and to read the public contact <strong>email address</strong>, respecting robots.txt. It does not scrape Google.
           It also looks for the email of businesses already in the directory that have a website but no email. Emails are for you to review: nothing is sent to them automatically. Candidates it can confirm are marked
           <strong> Verified</strong>; you still review each one before it becomes a pending listing.

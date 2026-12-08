@@ -42,7 +42,7 @@ export function useAdminCounts(intervalMs = 60_000): AdminCounts {
         count("contact_messages", "status", "new"),
         count("listings", "status", "pending"),
         count("listing_claims", "status", "pending"),
-        count("public_permits", "trade", "HVAC"),
+        count("public_permits"),
         count("gov_bids"),
         latest("public_permits"),
         latest("gov_bids"),

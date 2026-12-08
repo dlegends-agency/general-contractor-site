@@ -103,3 +103,45 @@ export async function placeLive(env: Env, placeId: string): Promise<{ rating: Ra
   const data = await res.json();
   return { rating: parseRating(data), hours: parseHours(data), photo: parsePhoto(data) };
 }
+
+export interface LiveReview {
+  author: string;
+  authorUrl: string | null;
+  authorPhoto: string | null;
+  rating: number;
+  text: string;
+  /** As Google words it, for example "3 weeks ago". */
+  when: string;
+}
+
+const googleLink = (v: unknown) => (typeof v === "string" && /^https:\/\/([a-z0-9-]+\.)*(google\.com|googleusercontent\.com|ggpht\.com)\//i.test(v) ? v : null);
+
+/** The reviews in a Place Details response (Google returns at most five). Entries without an author or a rating are dropped. */
+export function parseReviews(data: unknown): LiveReview[] {
+  const list = (data as { reviews?: unknown } | null)?.reviews;
+  if (!Array.isArray(list)) return [];
+  return (list as { rating?: unknown; text?: { text?: unknown }; relativePublishTimeDescription?: unknown; authorAttribution?: { displayName?: unknown; uri?: unknown; photoUri?: unknown } }[])
+    .filter((r) => typeof r?.rating === "number" && r.rating >= 1 && r.rating <= 5 && typeof r.authorAttribution?.displayName === "string")
+    .slice(0, 5)
+    .map((r) => ({
+      author: (r.authorAttribution?.displayName as string).slice(0, 100),
+      authorUrl: googleLink(r.authorAttribution?.uri),
+      authorPhoto: googleLink(r.authorAttribution?.photoUri),
+      rating: Math.round(r.rating as number),
+      text: typeof r.text?.text === "string" ? r.text.text.slice(0, 4000) : "",
+      when: typeof r.relativePublishTimeDescription === "string" ? r.relativePublishTimeDescription.slice(0, 60) : "",
+    }));
+}
+
+/** Where a customer writes a Google review for a place. */
+export const writeReviewUrl = (placeId: string) => `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
+
+/** Rating and reviews, asked live. Kept apart from placeLive because Google bills requests with reviews at a higher rate. */
+export async function placeReviews(env: Env, placeId: string): Promise<{ rating: Rating | null; reviews: LiveReview[] }> {
+  const res = await fetch(`${BASE}/places/${encodeURIComponent(placeId)}`, {
+    headers: { "X-Goog-Api-Key": env.GOOGLE_PLACES_API_KEY ?? "", "X-Goog-FieldMask": "rating,userRatingCount,googleMapsUri,reviews" },
+  });
+  if (!res.ok) throw new Error(`Places reviews ${res.status}`);
+  const data = await res.json();
+  return { rating: parseRating(data), reviews: parseReviews(data) };
+}

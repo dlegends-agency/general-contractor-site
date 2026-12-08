@@ -16,7 +16,7 @@ export interface Opportunities {
   reload: () => void;
 }
 
-/** Both lead sources for a business owner: the HVAC building permits and open federal HVAC bids in their area. The database sends only what reaches their business and keeps phone and email back until they pay (my_permits and my_bids). */
+/** Both lead sources for a business owner: the building permits and open federal bids in their area for their trades. The database sends only what reaches their business and keeps phone and email back until they pay (my_permits and my_bids). */
 export function useOpportunities(enabled = true): Opportunities {
   const [version, setVersion] = useState(0);
   const [state, setState] = useState<Omit<Opportunities, "reload">>({ permits: [], bids: [], loading: true, error: false });

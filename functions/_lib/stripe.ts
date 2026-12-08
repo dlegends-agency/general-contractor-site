@@ -17,6 +17,9 @@ export interface Env {
   ANTHROPIC_API_KEY?: string; // the AI Assistant (console.anthropic.com), encrypted secret
   GOOGLE_PLACES_API_KEY?: string; // encrypted Cloudflare secret, restricted to the Places API and given a daily quota in Google Cloud
   TURNSTILE_SECRET_KEY?: string; // encrypted Cloudflare secret for the Turnstile CAPTCHA; when missing the CAPTCHA is not checked
+  TWILIO_ACCOUNT_SID?: string; // text messages (functions/_lib/sms.ts); TWILIO_AUTH_TOKEN is an encrypted secret
+  TWILIO_AUTH_TOKEN?: string;
+  TWILIO_FROM?: string; // a Twilio phone number or Messaging Service id
 }
 
 export type Plan = "featured" | "premium";

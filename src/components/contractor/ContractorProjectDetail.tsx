@@ -10,6 +10,7 @@ import {
 } from "@/lib/projects";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import { BookingCalendar } from "./BookingCalendar";
+import { callApi } from "./api";
 import { useContractor } from "./context";
 import { EmailCustomer } from "./EmailCustomer";
 import { useBookings } from "./useBookings";
@@ -74,6 +75,31 @@ function StatusFlow({ p, onSaved }: { p: Project; onSaved: () => void }) {
   );
 }
 
+/** Asks the customer of a finished job for a Google review right away. Automatic requests are set up under Review Requests. */
+function ReviewRequestCard({ p }: { p: Project }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function send() {
+    setBusy(true);
+    setMsg(null);
+    const { data, error } = await getSupabaseBrowser().rpc("request_review", { p_project: p.id });
+    if (error) setMsg(/first|Featured/.test(error.message) ? error.message : "That did not work. Please try again.");
+    else if (!data) setMsg("Nothing to send: add an email (or a phone with text consent) and save. A customer is asked at most once in 90 days, and never after opting out.");
+    else {
+      const res = await callApi<{ sent?: number }>("/api/reviews/send", {});
+      setMsg(res.status === 200 && res.data.sent ? "Review request sent." : "Review request queued. It goes out when messaging is switched on.");
+    }
+    setBusy(false);
+  }
+  return (
+    <Card title="Google review" aside={<Link to="/contractor/review-requests" className="font-semibold text-primary hover:underline">Settings</Link>}>
+      <p className="text-sm text-slate-600">Ask {p.client_name?.split(" ")[0] || "the customer"} how the job went.</p>
+      <Button onClick={() => void send()} disabled={busy} className="mt-2 !rounded-md !px-4 !py-1.5 text-sm">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} Request a review</Button>
+      {msg && <p role="status" className="mt-2 text-sm text-slate-700">{msg}</p>}
+    </Card>
+  );
+}
+
 function Stat({ label, value, tone = "" }: { label: string; value: ReactNode; tone?: string }) {
   return <div className={`rounded-xl border bg-white px-3.5 py-2.5 ${tone || "border-slate-200"}`}><p className="text-[0.75rem] font-semibold text-slate-500">{label}</p><p className="truncate text-base font-bold text-navy">{value}</p></div>;
 }
@@ -88,7 +114,7 @@ function Overview({ p, onSaved, steps, upcoming, go }: {
     const f = new FormData(e.currentTarget);
     const g = (k: string) => String(f.get(k) ?? "").trim() || null;
     const v = String(f.get("value") ?? "").trim();
-    void save({ name: String(f.get("name") ?? "").trim() || p.name, contract_value: v ? Number(v) : null, start_on: g("start"), expected_end_on: g("end"), client_name: g("cname"), client_company: g("company"), client_phone: g("phone"), client_email: g("email"), location: g("location") });
+    void save({ name: String(f.get("name") ?? "").trim() || p.name, contract_value: v ? Number(v) : null, start_on: g("start"), expected_end_on: g("end"), client_name: g("cname"), client_company: g("company"), client_phone: g("phone"), client_email: g("email"), location: g("location"), ...(f.get("smsok") === "on" || p.sms_consent ? { sms_consent: f.get("smsok") === "on" } : {}) });
   }
   const done = steps.filter((s) => s.done).length;
   return (
@@ -105,6 +131,7 @@ function Overview({ p, onSaved, steps, upcoming, go }: {
           <L label="Company"><input name="company" defaultValue={p.client_company ?? ""} maxLength={200} className={input} /></L>
           <L label="Phone"><input name="phone" defaultValue={p.client_phone ?? ""} maxLength={60} className={input} /></L>
           <L label="Email"><input name="email" type="email" defaultValue={p.client_email ?? ""} maxLength={200} className={input} /></L>
+          <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2 lg:col-span-4"><input type="checkbox" name="smsok" defaultChecked={Boolean(p.sms_consent)} className="size-4" /> The customer agreed to get text messages from us</label>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
           <Button type="submit" disabled={busy} className="!rounded-md !px-5 !py-2 text-sm">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} Save changes</Button>
@@ -123,6 +150,7 @@ function Overview({ p, onSaved, steps, upcoming, go }: {
       </form>
 
       <div className="space-y-4">
+        {p.status === "completed" && <ReviewRequestCard key={p.id} p={p} />}
         <Card title="Next steps" aside={`${done} of ${steps.length}`}>
           <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={steps.length} aria-label="Steps done"><div className="h-full bg-primary" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
           <ul className="space-y-0.5">
@@ -172,7 +200,7 @@ function Scope({ p, onSaved, tasks, team }: { p: Project; onSaved: () => void; t
         <h2 className="mb-3 text-sm font-bold text-navy">Scope of work</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <L label="What the customer asked for" className="sm:col-span-2"><textarea name="description" rows={2} defaultValue={p.description ?? ""} maxLength={4000} className={`${input} [field-sizing:content] max-h-40`} /></L>
-          <L label="What is included, what is not, equipment and materials" className="sm:col-span-2"><textarea name="scope" rows={5} defaultValue={p.scope ?? ""} maxLength={4000} placeholder="Replace the 3-ton condenser, new line set, 1-year labor warranty. Not included: ductwork." className={`${input} [field-sizing:content] max-h-72`} /></L>
+          <L label="What is included, what is not, equipment and materials" className="sm:col-span-2"><textarea name="scope" rows={5} defaultValue={p.scope ?? ""} maxLength={4000} placeholder="Replace the back deck and railing. Includes materials, removal of the old deck and cleanup. Painting is not included." className={`${input} [field-sizing:content] max-h-72`} /></L>
           <L label="Industry"><input name="industry" defaultValue={p.industry ?? ""} maxLength={120} className={input} /></L>
           <L label="Trade"><input name="trade" defaultValue={p.trade ?? ""} maxLength={120} className={input} /></L>
           <L label="Notes for yourself" className="sm:col-span-2"><textarea name="notes" rows={2} defaultValue={p.notes ?? ""} maxLength={4000} className={`${input} [field-sizing:content] max-h-40`} /></L>
@@ -192,7 +220,7 @@ function Scope({ p, onSaved, tasks, team }: { p: Project; onSaved: () => void; t
             const title = String(f.get("title") ?? "").trim();
             if (title) void tasks.add({ title, assignee: String(f.get("assignee") ?? "") || null, due_on: String(f.get("due") ?? "") || null }).then((ok) => ok && form.reset());
           }}>
-            <input name="title" required maxLength={300} className={`${input} col-span-2 sm:col-span-1`} placeholder="Add a task: install condenser, site visit…" aria-label="Task" />
+            <input name="title" required maxLength={300} className={`${input} col-span-2 sm:col-span-1`} placeholder="Add a task: order materials, site visit…" aria-label="Task" />
             <select name="assignee" className={input} aria-label="Assigned to"><option value="">Unassigned</option>{members.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}</select>
             <input name="due" type="date" className={input} aria-label="Due date" />
             <Button type="submit" className="!rounded-md !px-4 !py-1.5 text-sm">Add</Button>
@@ -294,7 +322,7 @@ function Money({ p, quotes, exp, onSaved }: { p: Project; quotes: ReturnType<typ
             const f = new FormData(form);
             void exp.add({ description: String(f.get("description") ?? "").trim(), amount_usd: Number(f.get("amount")), spent_on: String(f.get("date") ?? "") || new Date().toISOString().slice(0, 10) }).then((ok) => ok && form.reset());
           }}>
-            <input name="description" required maxLength={300} className={input} placeholder="Condenser unit, labor, permit fee…" aria-label="Expense" />
+            <input name="description" required maxLength={300} className={input} placeholder="Materials, labor, permit fee…" aria-label="Expense" />
             <input name="amount" type="number" min="0" step="0.01" required className={input} placeholder="$ amount" aria-label="Amount" />
             <input name="date" type="date" className={input} aria-label="Date" />
             <Button type="submit" className="!rounded-md !px-4 !py-1.5 text-sm">Add</Button>

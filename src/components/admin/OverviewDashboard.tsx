@@ -223,7 +223,7 @@ export function OverviewDashboard() {
         </p>
       )}
 
-      <FlowHealth compact />
+      <FlowHealth />
 
       <div className="mb-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Panel title={`Visitors, requests and unlocks, last ${days} days`}>

@@ -4,7 +4,7 @@ import { mapCmblVendor, parseClassesRaw, loadCmbl } from "./cmbl.mjs";
 import { buildListingIndex, contentHash, keysFor, normName } from "./dedupe.mjs";
 import { listable, refreshFields, vendorToListing } from "./listing.mjs";
 import { matchVendors, scoreVendor } from "./match.mjs";
-import { DEFAULT_MAP, MIN_VENDOR_SCORE, hvacScore, servicesFor, targetsFor } from "./nigp.mjs";
+import { DEFAULT_MAP, MIN_VENDOR_SCORE, nameTrades, servicesFor, tradeScore, targetsFor } from "./nigp.mjs";
 import { importCsv, mapSamEntity, fetchSam } from "./sba.mjs";
 import { enrichPermitContacts, linkBusinessesToVendors, matchBusinesses, scoreBusiness } from "./crossmatch.mjs";
 
@@ -46,7 +46,7 @@ await test("NIGP item flags are decoded by position (item N = Nth character)", a
   assert.deepEqual([...codes.get("333").items], ["910-04"]);
 });
 
-await test("CMBL: only active Texas HVAC contractors are kept, with their details", async () => {
+await test("CMBL: only active Texas contractors are kept, with their details", async () => {
   const { vendors, total } = await loadCmbl(DEFAULT_MAP, { vendorsText: NAMES, classesText: CLASSES });
   assert.equal(total, 5);
   const names = vendors.map((v) => v.name).sort();
@@ -64,10 +64,11 @@ await test("NAICS to NIGP mapping", () => {
   const t = targetsFor("238220");
   assert.ok(t.some((m) => m.nigp_class === "910" && m.nigp_item === "36" && m.weight === 100));
   assert.equal(targetsFor("999999").length, 0);
-  assert.equal(hvacScore({ name: "Paper Co", nigp_items: ["915-02"] }), 0);
-  assert.ok(hvacScore({ name: "Paper Co", nigp_classes: ["031"], nigp_items: [] }) < MIN_VENDOR_SCORE, "equipment-only 031 stays below the storage cutoff");
-  assert.equal(hvacScore({ name: "X", naics: ["238220"] }), 100);
-  assert.deepEqual(servicesFor({ name: "X", nigp_items: ["910-36", "910-04"] }), ["Heating, air conditioning and ventilation service", "Air duct cleaning"]);
+  assert.equal(tradeScore({ name: "Paper Co", nigp_items: ["915-02"] }), 0);
+  assert.ok(tradeScore({ name: "Paper Co", nigp_classes: ["031"], nigp_items: [] }) < MIN_VENDOR_SCORE, "equipment-only 031 stays below the storage cutoff");
+  assert.equal(tradeScore({ name: "X", naics: ["238220"] }), 100);
+  assert.deepEqual(servicesFor({ name: "X", nigp_items: ["910-36", "910-04"] }), ["Heating & Cooling"]);
+  assert.deepEqual(servicesFor({ name: "X", nigp_items: ["910-60", "910-66", "910-65"] }), ["Plumbing", "Roofing", "Home Remodeling"]);
 });
 
 const austin = { source: "cmbl", name: "A", city: "Austin", state: "Texas", postal_code: "78701", nigp_items: ["910-36"], nigp_classes: ["910"], classifications: ["Small business"], naics: [] };
@@ -75,7 +76,7 @@ const dallas = { ...austin, name: "B", city: "Dallas", postal_code: "75201" };
 const duct = { ...austin, name: "Pros", nigp_items: ["910-04"] };
 
 await test("matching: city beats state, wrong state never matches, weak codes need the city", () => {
-  const opp = { kind: "bid", naics: "238220", state: "Texas", city: "Austin", zip: "78702" };
+  const opp = { kind: "bid", naics: "238220", trades: ["HVAC"], state: "Texas", city: "Austin", zip: "78702" };
   const a = scoreVendor(austin, opp);
   const d = scoreVendor(dallas, opp);
   assert.ok(a.score > d.score, `${a.score} > ${d.score}`);
@@ -91,7 +92,7 @@ await test("matching: set-aside bids prefer qualifying vendors", () => {
   const no = scoreVendor({ ...austin, classifications: [] }, opp);
   assert.ok(ok.score > no.score);
   assert.ok(ok.reasons.some((r) => /Small business set-aside/.test(r)));
-  assert.equal(matchVendors([austin, dallas, duct], { kind: "permit", state: "Texas", city: "Austin" }).length, 3);
+  assert.equal(matchVendors([austin, dallas, duct], { kind: "permit", trades: ["HVAC"], state: "Texas", city: "Austin" }).length, 3);
 });
 
 await test("duplicates are found by phone, website, email or name + city", () => {
@@ -128,7 +129,7 @@ await test("imported listings are unclaimed, pending and carry the contact email
   assert.equal(vendorToListing(v, "abcd1234", { publish: true }).status, "published");
 });
 
-await test("SBA export: columns are found by name, only Texas HVAC firms are kept", async () => {
+await test("SBA export: columns are found by name, only Texas contractors are kept", async () => {
   const csv = `Firm Name,UEI,Address,City,State,Zip Code,Phone,Email,Website,NAICS Codes,Certifications
 "Lone Star Mechanical, LLC",UEI123456789,5 Elm St,Houston,TX,77002,(713) 555-0101,bid@lonestar.com,lonestarmech.com,"238220, 236220","8(a), Women-Owned Small Business"
 "Pizza Place",UEI000000002,1 A St,Houston,TX,77002,,,,722511,
@@ -158,7 +159,7 @@ await test("SAM.gov entity record -> vendor (official API shape), and no key mea
   assert.equal(r.skipped, "no SAM_API_KEY");
   const calls = [];
   const fake = async (url) => (calls.push(url), { ok: true, status: 200, json: async () => ({ entityData: [e] }) });
-  const got = await fetchSam(DEFAULT_MAP, { apiKey: "k", fetchFn: fake });
+  const got = await fetchSam(DEFAULT_MAP, { apiKey: "k", naics: "238220", fetchFn: fake });
   assert.equal(got.vendors.length, 1);
   assert.equal(calls.length, 1, "a short page ends paging");
 });
@@ -200,6 +201,31 @@ await test("cross-matching: businesses match by city, link to vendors, and the p
   assert.ok(m[0].reasons.some((r) => /registered Texas state vendor/.test(r)));
   assert.equal(scoreBusiness(biz[0], { state: "Texas", city: "Austin", contractorName: "COOL BREEZE HEATING & AIR LLC" }).score, 100);
   assert.equal(scoreBusiness(biz[0], { state: "Oklahoma", city: "Tulsa" }), null);
+});
+
+await test("every trade: vendors are found, and a permit only gets vendors of its own trade", async () => {
+  const { LEAD_TRADES } = await import("../lead-trades.mjs");
+  const { naicsFor, tradeOfRow, SAM_NAICS } = await import("./nigp.mjs");
+  for (const trade of LEAD_TRADES) {
+    const row = DEFAULT_MAP.find((m) => tradeOfRow(m) === trade && m.weight === 100);
+    assert.ok(row && naicsFor(trade).length, `${trade} has a code`);
+    const v = { ...austin, name: "Z", nigp_items: [`${row.nigp_class}-${row.nigp_item}`], nigp_classes: [row.nigp_class] };
+    assert.ok(tradeScore(v) >= MIN_VENDOR_SCORE);
+    const opp = { kind: "permit", trades: [trade], state: "Texas", city: "Austin" };
+    assert.ok(scoreVendor(v, opp).score >= 60, trade);
+  }
+  const plumber = { ...austin, nigp_items: ["910-60"] };
+  assert.equal(scoreVendor(plumber, { kind: "bid", naics: "238220", trades: ["HVAC"], state: "Texas" }), null, "same NAICS, other trade");
+  assert.ok(scoreVendor(plumber, { kind: "bid", naics: "561210", trades: ["Plumbing"], state: "Texas", city: "Austin" }), "unmapped NAICS is matched by trade");
+  assert.deepEqual(nameTrades("Smith Foundation"), []);
+  assert.deepEqual(nameTrades("Lone Star Roofing Supply"), []);
+  assert.deepEqual(nameTrades("Lone Star Roofing & Fence"), ["Roofing", "Fence & Walls"]);
+  const asked = [];
+  await fetchSam(DEFAULT_MAP, { apiKey: "k", maxPages: 3, day: 1, fetchFn: async (u) => (asked.push(new URL(u).searchParams.get("naicsCode")), { ok: true, status: 200, json: async () => ({ entityData: [] }) }) });
+  assert.deepEqual(asked, SAM_NAICS.slice(1, 4), "the page budget is shared and the start moves daily");
+  const { readFileSync } = await import("node:fs");
+  const sql = readFileSync(new URL("../../supabase/update-2026-12-09-lead-trades.sql", import.meta.url), "utf8");
+  for (const m of DEFAULT_MAP) assert.ok(sql.includes(`('${m.naics}', '${m.nigp_class}', ${m.nigp_item ? `'${m.nigp_item}'` : "null"}, ${m.weight}, `), `SQL seeds ${m.naics} ${m.nigp_class}-${m.nigp_item}`);
 });
 
 console.log(`${passed} vendor tests passed`);

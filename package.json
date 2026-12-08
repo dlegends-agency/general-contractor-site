@@ -29,6 +29,7 @@
     "test:unlock": "node --import ./scripts/ts-resolve.mjs scripts/test-unlock.mjs",
     "test:cards": "node --import ./scripts/ts-resolve.mjs scripts/test-cards.mjs",
     "test:opportunity": "node --import ./scripts/ts-resolve.mjs scripts/test-unlock-opportunity.mjs",
+    "test:reviews": "node --import ./scripts/ts-resolve.mjs scripts/test-reviews.mjs",
     "test:recommend": "node --import ./scripts/ts-resolve.mjs scripts/test-recommend.mjs",
     "test:submit": "node --import ./scripts/ts-resolve.mjs scripts/test-submit.mjs",
     "test:bids-ai": "node --import ./scripts/ts-resolve.mjs scripts/test-bids-ai.mjs",

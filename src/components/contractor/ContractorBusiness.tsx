@@ -220,7 +220,7 @@ function BusinessForm({ listing, reload }: { listing: Listing; reload: () => Pro
       </div>
     </form>
 
-    <aside aria-label="Preview of your directory listing" className="xl:sticky xl:top-28">
+    <aside aria-label="Preview of your directory listing" className="xl:sticky xl:top-6">
       <h2 className="mb-3 font-semibold text-navy">How customers see your listing</h2>
       <ul>
         <ListingCard listing={preview} />

@@ -80,7 +80,7 @@ export default function ContractorLeadHub() {
   const savedKeys = useMemo(() => new Set(pipeline.map((r) => `${r.kind}:${r.item_id}`)), [pipeline]);
   // Discover shows what you have not unlocked. Unlocked ones live in My Leads. (Premium unlocks everything, so there a lead leaves Discover once it is saved.)
   const items = useMemo(() => hub.items.filter((i) => !i.unlocked || (plan === "premium" && !savedKeys.has(i.key))), [hub.items, plan, savedKeys]);
-  const trades = useMemo(() => [...new Set(items.map((i) => i.trade).filter(Boolean))].sort(), [items]);
+  const trades = useMemo(() => [...new Set(items.flatMap((i) => i.trades ?? [i.trade]).filter(Boolean))].sort(), [items]);
   const industries = useMemo(() => [...new Set(items.map((i) => i.industry).filter(Boolean))].sort(), [items]);
   const cities = useMemo(() => [...new Set(items.map((i) => i.city).filter((c): c is string => Boolean(c)))].sort(), [items]);
   const counts = useMemo(() => {
@@ -95,7 +95,7 @@ export default function ContractorLeadHub() {
       .filter((i) => (type === "all" || i.kind === type)
         && (city === "all" || i.city === city)
         && (show === "all" || (show === "new" ? !savedKeys.has(i.key) : savedKeys.has(i.key)))
-        && (trade === "all" || i.trade === trade)
+        && (trade === "all" || (i.trades ?? [i.trade]).includes(trade))
         && (industry === "all" || i.industry === industry)
         && (worth === "any" || (i.value !== null && i.value >= Number(worth)))
         && (age === "any" || (i.when !== null && now - Date.parse(i.when) <= Number(age) * 86_400_000))
@@ -158,7 +158,7 @@ export default function ContractorLeadHub() {
 
   return (
     <>
-      <PageTitle title="Discover Opportunities" description="Local business leads, building permits and government contracts near you. Unlock one to see the contact details; it then moves to My Leads." />
+      <PageTitle title="Discover Opportunities" description="Local business leads, plus building permits and government contracts near you that match your services. Unlock one to see the contact details; it then moves to My Leads." />
 
       {plan === "premium" ? (
         <p className="mb-5 flex items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900"><Sparkles className="size-4 shrink-0" aria-hidden /> Premium: every lead is fully unlocked for you.</p>
@@ -237,7 +237,7 @@ export default function ContractorLeadHub() {
       </div>
 
       {picked.size > 0 && (
-        <div className="sticky top-14 z-20 xl:top-28 mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-white p-3 shadow-md">
+        <div className="sticky top-2 z-20 mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-white p-3 shadow-md">
           <p className="text-sm font-semibold text-navy">{picked.size} selected</p>
           <Button onClick={() => void saveChosen(items.filter((i) => picked.has(i.key)))} disabled={saving} className="!rounded-md !px-4 !py-2 text-sm">
             {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <BookmarkPlus className="size-4" aria-hidden />} Save

@@ -1,8 +1,8 @@
 import { ShareListing } from "./ShareListing";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, Outlet, useNavigate } from "react-router-dom";
-import { BarChart3, BookmarkCheck, ClipboardList, CreditCard, ExternalLink, FileCheck2, LayoutDashboard, Loader2, LogOut, MessageSquare, Search, Settings, Sparkles, ThumbsUp, UserCog, Users } from "lucide-react";
-import { barButton, DashboardShell, type DashboardItem } from "@/components/DashboardShell";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { BarChart3, BookmarkCheck, ChevronDown, ClipboardList, CreditCard, ExternalLink, FileCheck2, LayoutDashboard, Loader2, LogOut, Megaphone, MessageSquare, Search, Send, Settings, Sparkles, Star, UserCog, Users } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { planName } from "@/config/pricing";
 import { activePlan } from "@/lib/plans";
 import { useContractorCounts } from "@/lib/use-contractor-counts";
@@ -48,7 +48,14 @@ const groups: { title: string; items: NavItem[] }[] = [
     title: "My business",
     items: [
       { href: "/contractor/business", label: "Company Profile", icon: UserCog },
-      { href: "/contractor/recommendations", label: "Recommendations", icon: ThumbsUp },
+      {
+        href: "/contractor/reviews", label: "Reviews & Follow-up", icon: Star,
+        children: [
+          { href: "/contractor/reviews", label: "Google Reviews", icon: Star },
+          { href: "/contractor/review-requests", label: "Review Requests", icon: Send },
+          { href: "/contractor/campaigns", label: "Campaigns", icon: Megaphone },
+        ],
+      },
       { href: "/contractor/billing", label: "Subscription & Billing", icon: CreditCard },
     ],
   },
@@ -61,9 +68,12 @@ type Loaded = Omit<ContractorState, "reload">;
 export default function ContractorLayout() {
   usePageMeta({ title: "Contractor dashboard | Texas Contractor Hub", noindex: true });
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [state, setState] = useState<Loaded | null>(null);
   const unread = useUnreadMessages().business;
   const counts = useContractorCounts(Boolean(state?.listing));
+  // Dropdowns the user opened or closed by hand; otherwise one is open while you are on one of its pages.
+  const [menuOpen, setMenuOpen] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     const supabase = getSupabaseBrowser();
@@ -114,37 +124,97 @@ export default function ContractorLayout() {
     );
   }
 
-  const listing = value.listing;
-  const published = listing?.status === "published";
-  const badgeCount = (b?: BadgeKey) => (b === "messages" ? unread : b ? counts[b] : 0);
-  // A group with children becomes its two pages, side by side in the menu.
-  const items: DashboardItem[] = groups.flatMap((g) => g.items.flatMap((i) => i.children ?? [i])).map((i) => ({ href: i.href, label: i.label, icon: i.icon, count: badgeCount(i.badge) }));
-
   return (
     <ContractorContext.Provider value={value}>
-      <DashboardShell area="Contractor" label="Contractor" root="/contractor" items={items}
-        identity={listing && (
-          <>
-            <p className="truncate font-bold text-white">{listing.business_name}</p>
-            <p className="truncate text-xs">{planName(activePlan(listing))} plan · {published ? "Live" : listing.status} · {value.email}</p>
-          </>
-        )}
-        actions={
-          <>
-            {listing && activePlan(listing) === "free" && (
-              <Link to="/contractor/billing" className="inline-flex items-center gap-1.5 bg-primary px-3 py-1.5 text-sm font-bold text-white hover:bg-primary-dark">
-                <Sparkles className="size-4" aria-hidden /> Go Featured
+      <div className="dashboard min-h-screen bg-surface lg:flex">
+        <aside className="border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-b-0">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:px-5 lg:pt-6 lg:pb-4">
+            <Link to="/" aria-label="Texas Contractor Hub home"><Logo className="!h-9 lg:!h-12" /></Link>
+            <button onClick={signOut} className="flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-navy lg:hidden">
+              <LogOut className="size-4" aria-hidden /> Sign out
+            </button>
+          </div>
+          {value.listing && (
+            <div className="mx-3 mb-3 hidden rounded-xl border border-slate-200 bg-slate-50 p-3 lg:block">
+              <p className="truncate text-sm font-bold text-navy">{value.listing.business_name}</p>
+              <p className="truncate text-xs text-slate-500">{value.email}</p>
+              <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[0.75rem] font-semibold">
+                <span className={`rounded-full px-2 py-0.5 ${activePlan(value.listing) === "free" ? "bg-slate-200 text-slate-700" : "bg-amber-100 text-amber-900"}`}>{planName(activePlan(value.listing))} plan</span>
+                <span className={`rounded-full px-2 py-0.5 ${value.listing.status === "published" ? "bg-green-100 text-green-800" : "bg-sky-100 text-sky-800"}`}>{value.listing.status === "published" ? "Live" : value.listing.status}</span>
+              </p>
+            </div>
+          )}
+          <nav aria-label="Contractor" className="flex gap-3 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:gap-5 lg:overflow-y-auto">
+            {groups.map((g) => (
+              <div key={g.title} className="flex shrink-0 gap-1 lg:flex-col">
+                <p className="hidden px-3 pb-1 text-[0.75rem] font-semibold tracking-wider text-slate-400 uppercase lg:block">{g.title}</p>
+                {g.items.map((item) => {
+                  const badgeCount = (b?: BadgeKey) => (b === "messages" ? unread : b ? counts[b] : 0);
+                  const linkClass = (active: boolean, extra = "") => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${extra} ${active ? "bg-primary/10 text-primary" : "text-slate-700 hover:bg-slate-50"}`;
+                  const pill = (n: number) => n > 0 && <span className="ml-auto rounded-full bg-emergency px-1.5 py-0.5 text-[0.75rem] leading-none font-bold text-white tabular-nums" aria-label={`${n} waiting`}>{n > 99 ? "99+" : n}</span>;
+                  const isActive = (href: string) => (href === "/contractor" ? pathname === href : pathname.startsWith(href));
+                  if (!item.children) {
+                    const active = isActive(item.href);
+                    return (
+                      <Link key={item.href} to={item.href} aria-current={active ? "page" : undefined} className={linkClass(active)}>
+                        <item.icon className="size-4" aria-hidden /> {item.label}{pill(badgeCount(item.badge))}
+                      </Link>
+                    );
+                  }
+                  const inside = item.children.some((c) => isActive(c.href));
+                  const expanded = menuOpen[item.label] ?? inside;
+                  const menuId = `menu-${item.href.split("/").pop()}`;
+                  return (
+                    <div key={item.label} className="flex shrink-0 gap-1 lg:flex-col">
+                      {/* Small screens: its pages sit side by side. Large screens: a dropdown that opens and closes. */}
+                      <button type="button" onClick={() => setMenuOpen((m) => ({ ...m, [item.label]: !expanded }))} aria-expanded={expanded} aria-controls={menuId}
+                        className={`${linkClass(inside && !expanded)} hidden w-full text-left lg:flex`}>
+                        <item.icon className="size-4" aria-hidden /> {item.label}
+                        {!expanded && pill(badgeCount(item.badge))}
+                        <ChevronDown className={`ml-auto size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden />
+                      </button>
+                      <div id={menuId} className={`flex gap-1 lg:flex-col lg:border-l lg:border-slate-200 lg:pl-2 lg:ml-5 ${expanded ? "" : "lg:hidden"}`}>
+                        {item.children.map((c) => {
+                          const active = c.href === "/contractor/leads" ? pathname.startsWith("/contractor/leads") : isActive(c.href);
+                          return (
+                            <Link key={c.href} to={c.href} aria-current={active ? "page" : undefined} className={linkClass(active)}>
+                              <c.icon className="size-4" aria-hidden /> {c.label}{pill(badgeCount(c.badge))}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+          {value.listing && activePlan(value.listing) === "free" && (
+            <Link to="/contractor/billing" className="mx-3 mb-3 hidden items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-slate-700 hover:bg-amber-100 lg:flex">
+              <Sparkles className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+              <span><strong className="block text-navy">Go Featured</strong>Unlock leads for $5 instead of $10, and show more on your listing.</span>
+            </Link>
+          )}
+          <div className="hidden border-t border-slate-100 px-3 py-3 lg:block">
+            {value.listing?.status === "published" && (
+              <Link to={`/directory/${value.listing.slug}`} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                <ExternalLink className="size-4" aria-hidden /> View my listing
               </Link>
             )}
-            {listing && published && <Link to={`/directory/${listing.slug}`} className={barButton}><ExternalLink className="size-4" aria-hidden /> View my listing</Link>}
-            {listing && published && <ShareListing slug={listing.slug} name={listing.business_name} className={barButton} />}
-            <button type="button" onClick={signOut} className={barButton}><LogOut className="size-4" aria-hidden /> Sign out</button>
-          </>
-        }>
-        <TrialBanner trial={value.trial} billing={value.billing} />
-        <Outlet />
-      </DashboardShell>
-      <AssistantBubble />
+            {value.listing?.status === "published" && (
+              <ShareListing slug={value.listing.slug} name={value.listing.business_name} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" />
+            )}
+            <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              <LogOut className="size-4" aria-hidden /> Sign out
+            </button>
+          </div>
+        </aside>
+        <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-10">
+          <TrialBanner trial={value.trial} billing={value.billing} />
+          <Outlet />
+        </main>
+        <AssistantBubble />
+      </div>
     </ContractorContext.Provider>
   );
 }

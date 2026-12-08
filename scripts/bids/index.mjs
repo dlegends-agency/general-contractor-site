@@ -1,10 +1,10 @@
-// Reads SAM.gov's public daily file of federal contract opportunities, keeps the open Texas HVAC notices and saves them to the
+// Reads SAM.gov's public daily file of federal contract opportunities, keeps the open Texas notices for the site's trades and saves them to the
 // `gov_bids` table (Admin > Government bids, and Opportunities in the contractor dashboard).
 // SAM.gov is the federal government's contracting site. The file is the government's own open-data extract (about 220 MB, updated every
 // night, no key needed). It is read as a stream and never saved to disk.
 //
 //   node scripts/bids/index.mjs --dry-run           print what would be saved (needs no database)
-//   node scripts/bids/index.mjs                     save the open Texas HVAC notices
+//   node scripts/bids/index.mjs                     save the open Texas notices
 //   node scripts/bids/index.mjs --state TX          another state (two letters)
 //   node scripts/bids/index.mjs --file path.csv     read a downloaded copy instead (for testing)
 // Saving needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Notices that are no longer open are removed on each run.
@@ -15,14 +15,14 @@ import { columnIndex, isCompleteContact, keepComplete, mapBid } from "./classify
 import { csvRows } from "./csv.mjs";
 
 const FILE_URL = "https://s3.amazonaws.com/falextracts/Contract%20Opportunities/datagov/ContractOpportunitiesFullCSV.csv";
-const UA = "TexasHVACNetworkBot/1.0 (business directory research)";
+const UA = "TexasContractorHubBot/1.0 (business directory research)";
 
 const arg = (name) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > -1 ? process.argv[i + 1] : undefined;
 };
 const dryRun = process.argv.includes("--dry-run");
-// One state or several, for example --state TX or --state TX,OK,LA,NM,AR. Federal HVAC notices are rare in one state, so the schedule reads Texas and its neighbours.
+// One state or several, for example --state TX or --state TX,OK,LA,NM,AR. Federal notices for one trade are rare in one state, so the schedule reads Texas and its neighbours.
 const states = (arg("state") ?? process.env.BID_STATES ?? "TX").toUpperCase().split(",").map((x) => x.trim()).filter(Boolean);
 const state = states.join(", ");
 const file = arg("file");
@@ -65,10 +65,10 @@ const list = keepComplete(newestFirst).filter((b) => {
   seenKeys.add(key);
   return true;
 });
-console.log(`Read ${scanned.toLocaleString("en-US")} notices in ${Math.round((Date.now() - started) / 1000)}s: ${list.length} open ${state} HVAC notices${newestFirst.length > list.length ? ` (${newestFirst.length - list.length} left out: repeats, or no contact with a name, phone and email)` : ""}. Only notices with a contact name, phone and email are kept.`);
+console.log(`Read ${scanned.toLocaleString("en-US")} notices in ${Math.round((Date.now() - started) / 1000)}s: ${list.length} open ${state} notices${newestFirst.length > list.length ? ` (${newestFirst.length - list.length} left out: repeats, or no contact with a name, phone and email)` : ""}. Only notices with a contact name, phone and email are kept.`);
 
 if (dryRun) {
-  for (const b of list.slice(0, 15)) console.log(`- ${b.posted_at?.slice(0, 10)} | due ${b.response_due?.slice(0, 10) ?? "none"} | ${b.notice_type} | NAICS ${b.naics ?? "-"} | ${b.relevance}\n    ${b.summary}\n    ${b.sam_url ?? ""}`);
+  for (const b of list.slice(0, 15)) console.log(`- ${b.posted_at?.slice(0, 10)} | due ${b.response_due?.slice(0, 10) ?? "none"} | ${b.notice_type} | ${b.trades.join(", ")} | NAICS ${b.naics ?? "-"} | ${b.relevance}\n    ${b.summary}\n    ${b.sam_url ?? ""}`);
   console.log(`\nDry run: nothing saved.`);
   process.exit(0);
 }
@@ -92,9 +92,18 @@ for (let i = 0; i < list.length; i += 200) {
 }
 // Notices that closed, were cancelled or moved on are no longer in the open set: remove them.
 const keep = new Set(list.map((b) => b.notice_id));
-const { data: existing, error: readError } = await sb.from("gov_bids").select("notice_id").in("state", states).limit(20000);
-if (readError) console.error(`Could not check for closed notices: ${readError.message}`);
-const stale = (existing ?? []).map((r) => r.notice_id).filter((id) => !keep.has(id));
+// Supabase sends at most 1,000 rows at a time.
+const existing = [];
+for (let from = 0; from < 50000; from += 1000) {
+  const { data, error } = await sb.from("gov_bids").select("notice_id").in("state", states).order("notice_id").range(from, from + 999);
+  if (error) {
+    console.error(`Could not check for closed notices: ${error.message}`);
+    break;
+  }
+  existing.push(...data);
+  if (data.length < 1000) break;
+}
+const stale = existing.map((r) => r.notice_id).filter((id) => !keep.has(id));
 // Anything saved earlier without a contact name, phone and email is in `stale`, because it is not in the kept set.
 for (let i = 0; i < stale.length; i += 100) await sb.from("gov_bids").delete().in("notice_id", stale.slice(i, i + 100));
-console.log(`Saved ${list.length} open ${state} HVAC notices${stale.length ? `, removed ${stale.length} that closed` : ""}. See them in Admin > Government bids.`);
+console.log(`Saved ${list.length} open ${state} notices${stale.length ? `, removed ${stale.length} that closed` : ""}. See them in Admin > Government bids.`);

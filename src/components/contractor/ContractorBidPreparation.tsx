@@ -56,7 +56,7 @@ function AddSolicitation({ listingId, onCancel }: { listingId: string; onCancel:
   return (
     <form onSubmit={(e) => void submit(e)} className="mb-4 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
       <p className="text-sm font-bold text-navy sm:col-span-2 lg:col-span-4">Add a solicitation (RFP, RFQ, ITB or notice)</p>
-      <label className="text-sm font-medium text-slate-700 sm:col-span-2 lg:col-span-4">Bid title<input name="title" required maxLength={300} className={`${inputClass} mt-1 !py-2`} placeholder="Replace chillers, Fort Hood" /></label>
+      <label className="text-sm font-medium text-slate-700 sm:col-span-2 lg:col-span-4">Bid title<input name="title" required maxLength={300} className={`${inputClass} mt-1 !py-2`} placeholder="Roof replacement, Fort Hood" /></label>
       <label className="text-sm font-medium text-slate-700">Issuing agency <span className="font-normal text-slate-500">(optional)</span><input name="agency" maxLength={200} className={`${inputClass} mt-1 !py-2`} /></label>
       <label className="text-sm font-medium text-slate-700">Solicitation number <span className="font-normal text-slate-500">(optional)</span><input name="number" maxLength={120} className={`${inputClass} mt-1 !py-2`} /></label>
       <label className="text-sm font-medium text-slate-700">Place of performance <span className="font-normal text-slate-500">(optional)</span><input name="location" maxLength={300} className={`${inputClass} mt-1 !py-2`} /></label>

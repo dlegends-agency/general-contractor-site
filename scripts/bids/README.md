@@ -1,6 +1,6 @@
 # Bids import (SAM.gov)
 
-The second lead source. It keeps the **open federal contract notices for HVAC work in Texas** from [SAM.gov](https://sam.gov), the government's contracting site, in the `gov_bids` table. Building permits (the first lead source) are a separate table and a separate importer (`scripts/permits`). Both feed the admin and the contractor dashboard.
+The second lead source. It keeps the **open federal contract notices for contractor work in Texas** from [SAM.gov](https://sam.gov), the government's contracting site, in the `gov_bids` table. Building permits (the first lead source) are a separate table and a separate importer (`scripts/permits`). Both feed the admin and the contractor dashboard.
 
 - **Admin > Government bids**: three columns, Hot, Warm and Cold, with a detail panel for each bid.
 - **Contractor dashboard > Opportunities**: the same bids (and the permits) for your business users, scored for their city. A banner on their dashboard says how many are hot.
@@ -12,7 +12,7 @@ SAM.gov publishes the government's own open-data extract of all contract opportu
 
 ## What is kept
 
-A notice is kept when it is **active**, its **place of performance is in Texas**, it is still asking for something (solicitation, combined synopsis/solicitation, presolicitation, sources sought, special notice, request for information; awards, justifications and surplus sales are dropped), its **deadline has not passed**, and it is **HVAC work**: NAICS 238220, an HVAC product or service code (J041, N041, 4120, 4510 ...), or HVAC words in the title or the start of the description. The same notice posted several times is kept once (the newest). Notices that close or are cancelled are removed on the next run.
+A notice is kept when it is **active**, its **place of performance is in Texas**, it is still asking for something (solicitation, combined synopsis/solicitation, presolicitation, sources sought, special notice, request for information; awards, justifications and surplus sales are dropped), its **deadline has not passed**, and it is **work for one of the site's trades** (`scripts/lead-trades.mjs`): a construction trade NAICS code (236, 238 or landscaping), an HVAC or plumbing product code, building construction or upkeep codes (Y and Z), or trade words in the title. The start of the description is searched for other trades only on building jobs (HVAC words count on any notice). Each notice is saved with its trades, and contractors see the ones that match their listing services. The same notice posted several times is kept once (the newest). Notices that close or are cancelled are removed on the next run.
 
 ## The score (0 to 100)
 
@@ -22,15 +22,15 @@ Freshness (25), time left to respond (20: a week or more is best, a day or two i
 
 ```bash
 npm run bids:test                              # offline tests
-node scripts/bids/index.mjs --dry-run          # reads the real file and prints the open Texas HVAC notices; needs no database
+node scripts/bids/index.mjs --dry-run          # reads the real file and prints the open Texas notices; needs no database
 node scripts/bids/index.mjs --state TX         # saves (needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
 ```
 
-To save, run `supabase/schema-bids.sql` in the Supabase SQL Editor (after `schema-permits.sql`), then GitHub **Actions > Bids import > Run workflow**. It uses the repository secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` that the other importers already use.
+To save, run `supabase/setup-all.sql` (or, on a database that is already set up, `supabase/update-2026-12-09-lead-trades.sql`) in the Supabase SQL Editor, then GitHub **Actions > Bids import > Run workflow**. It uses the repository secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` that the other importers already use.
 
 ## Files
 
 - `csv.mjs`: `csvRows` (a streaming CSV reader).
-- `classify.mjs`: `columnIndex`, `mapBid`, `hvacReason`, `summarizeBid`, `isoOrNull`.
+- `classify.mjs`: `columnIndex`, `mapBid`, `classifyBid`, `summarizeBid`, `isoOrNull`.
 - `index.mjs`: the command line.
 - `test.mjs`: offline tests.

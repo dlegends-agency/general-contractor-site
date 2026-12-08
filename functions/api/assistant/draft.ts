@@ -9,13 +9,13 @@ import { json } from "../../_lib/stripe";
 
 const KIND_RULES: Record<Kind, string> = {
   lead: [
-    "Write a reply to a homeowner who asked this business for HVAC help.",
+    "Write a reply to a homeowner who asked this business for help with a job. Write for the trade the request and the business facts show; never assume one.",
     "Warm and professional, 90 to 150 words. Greet the customer by first name, mention their problem in their own words, say you can help, and propose a next step (a call or a visit) without promising a price or an exact time.",
     "Ask at most one or two useful questions about the problem. If their urgency is Immediately, acknowledge that you will treat it as urgent.",
   ].join(" "),
   permit: [
-    "Write a short email to the contractor who pulled this building permit, from another HVAC business that would like to work with them. This is a different email from one to a homeowner or a government office.",
-    "Peer to peer, direct and respectful, 80 to 130 words. Refer to the permit number and address. Say what this business can offer (only from its services), such as help with the heating and cooling part of the job, equipment or service work, or a quote. Ask if they are still looking for HVAC help or a subcontractor, and suggest a short call.",
+    "Write a short email to the contractor who pulled this building permit, from another contracting business that would like to work with them. This is a different email from one to a homeowner or a government office.",
+    "Peer to peer, direct and respectful, 80 to 130 words. Refer to the permit number and address. Say what this business can offer (only from its services), such as help with the part of the job that matches its services, or a quote. Ask if they are still looking for help or a subcontractor, and suggest a short call.",
     "Do not claim you saw private information. Do not pressure.",
   ].join(" "),
   bid: [
@@ -98,7 +98,7 @@ export const onRequestPost = async ({ env, request }: { env: AssistantEnv; reque
     if (!out) {
       const m = /(?:^|\n)\s*subject(?: line)?\s*:\s*(.+?)\s*(?:\n+|$)([\s\S]*)$/i.exec(plain);
       if (m) out = { subject: m[1], body: m[2].replace(/^\s*(?:body|message|email)\s*:\s*/i, "").trim() || plain.replace(m[0], "").trim() };
-      else if (plain.length > 40) out = { subject: kind === "lead" ? "Your HVAC request" : kind === "permit" ? "HVAC help on your permit" : `Interest in ${typeof item.solicitation_number === "string" && item.solicitation_number ? item.solicitation_number : "your solicitation"}`, body: plain };
+      else if (plain.length > 40) out = { subject: kind === "lead" ? "Your request" : kind === "permit" ? "Help on your permit" : `Interest in ${typeof item.solicitation_number === "string" && item.solicitation_number ? item.solicitation_number : "your solicitation"}`, body: plain };
     }
     const subject = typeof out?.subject === "string" ? out.subject.replace(/[\r\n]+/g, " ").trim().slice(0, 150) : "";
     const body = typeof out?.body === "string" ? out.body.trim().slice(0, 2000) : "";

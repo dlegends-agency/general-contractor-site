@@ -1,16 +1,16 @@
 # Discovery agent (free)
 
-Finds HVAC contractors for the locations you add in **Admin > Directory > Find businesses** and puts them in the review list. It costs nothing to run: no Google Cloud, no paid API.
+Finds contractors of any trade for the locations you add in **Admin > Directory > Find businesses** and puts them in the review list. It costs nothing to run: no Google Cloud, no paid API.
 
 ## What it does
 
 For each search (location + max results) it:
 
 1. **Plans**: geocodes the location with OpenStreetMap Nominatim.
-2. **Gathers leads**: HVAC businesses mapped on OpenStreetMap (Overpass API), plus web search results if `TAVILY_API_KEY` is set (free tier).
+2. **Gathers leads**: contractors mapped on OpenStreetMap (a search that names a trade, such as "roofing contractor", looks only for that trade) (Overpass API), plus web search results if `TAVILY_API_KEY` is set (free tier).
 3. **Skips** anything already in your directory, already a candidate, or previously rejected (matched by website, phone and name).
-4. **Checks each business's own website** (robots.txt respected, identifies itself as `TexasHVACNetworkBot`, about 1 request per second): reads structured data, `tel:` links, address and the services it offers, and whether it advertises 24/7 or emergency service.
-5. **Decides**: drops directories, social pages, parts suppliers and sites that don't read like an HVAC contractor. Scores the rest (0-100 confidence). Details confirmed on the business's own site are marked **Verified**.
+4. **Checks each business's own website** (robots.txt respected, identifies itself as `TexasContractorHubBot`, about 1 request per second): reads structured data, `tel:` links, address and the services it offers, and whether it advertises 24/7 or emergency service.
+5. **Decides**: drops directories, social pages, parts suppliers and sites that don't read like a contractor. Scores the rest (0-100 confidence). Details confirmed on the business's own site are marked **Verified**.
 6. **Reads the public contact email** from the business's own site: `mailto:` links, schema.org data, Cloudflare-protected addresses and plain text (also "info [at] name [dot] com"), checking up to two contact pages. Only an address on the business's own domain or a free mailbox such as Gmail counts, so a web designer's address is ignored; role boxes (`info@`, `office@`) rank first. It is a lead for an admin to check and is never emailed automatically.
 7. **Saves candidates** to Supabase and writes a run log you can read in the admin ("Agent activity").
 
@@ -26,7 +26,7 @@ Statewide Texas CSV (no database needed; the biggest Texas cities first):
 
 ```bash
 GOOGLE_PLACES_API_KEY=... node scripts/discovery-agent/texas.mjs --cities 10   # try 10 cities first to check cost and quality
-GOOGLE_PLACES_API_KEY=... node scripts/discovery-agent/texas.mjs --queries "HVAC contractor,air conditioning repair,heating repair"
+GOOGLE_PLACES_API_KEY=... node scripts/discovery-agent/texas.mjs --queries "general contractor,roofing contractor,plumber,electrician"
 ```
 
 Columns: company, address, city, state, ZIP, phone, email, website, service category, services from the website, Google Maps URL. Check Google's current Places pricing (phone and website make it a paid field tier) and the Places API terms on storing results before importing at scale.
@@ -80,14 +80,14 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/discovery-agent/inde
 - `sources.mjs`: `geocode`, `mapOsmElement`, `findOsm` (fixture via `OSM_FIXTURE`), `findWeb`.
 - `email.mjs`: `cleanEmail`, `rankEmails`, `bestEmail`, `collectEmails`, `decodeCfEmail`, `deobfuscate`.
 - `agent.mjs` also exports `runBackfill(db, { limit, log, dryRun })`.
-- `site.mjs`: `parseRobots`, `robotsAllows`, `parseAddressText`, `deriveServices`, `hvacScore`, `extractFromHtml`, `readSite`.
+- `site.mjs`: `parseRobots`, `robotsAllows`, `parseAddressText`, `deriveServices`, `contractorScore`, `extractFromHtml`, `readSite`.
 - `llm.mjs`: `detectProvider`, `validateExtraction`, `extractWithLlm` (Gemini or Groq).
 - `util.mjs`: `SITE_URL`, `BOT_NAME`, `UA`, `sleep`, `BLOCKED_HOSTS`, `hostOf`, `isBlockedHost`, `cleanUrl`, `phoneDigits`, `formatPhone`, `STATES`, `stateName`, `parseLocation`, `isDue`, `mapConcurrent`.
 - `test.mjs`: offline unit tests.
 
 ### Invariants
 
-- Website fetches go through `readSite`, which checks robots.txt (`allowedByRobots`) and identifies as `TexasHVACNetworkBot` (`UA`).
+- Website fetches go through `readSite`, which checks robots.txt (`allowedByRobots`) and identifies as `TexasContractorHubBot` (`UA`).
 - Candidates are upserted into `listing_candidates` with `onConflict: "external_id"` and `ignoreDuplicates`; the agent never publishes listings.
 - `--dry-run` uses `createMemoryDb` and needs no database credentials.
 - Model output is validated by `validateExtraction` before use.

@@ -1,6 +1,6 @@
 // Offline tests for the permit classifier and the city mappers. Run: npm run permits:test
 import assert from "node:assert/strict";
-import { buildPermit, buildPerson, phoneText, classifyProperty, classifyTrade, cleanDescription, dedupe, summarize } from "./classify.mjs";
+import { buildPermit, buildPerson, capPerTrade, phoneText, classifyProperty, classifyTrade, cleanDescription, dedupe, summarize } from "./classify.mjs";
 import { dallasDate, fortWorthAddress, mapAustin, mapCollin, mapDallas, mapFortWorth } from "./sources.mjs";
 import { ageInDays, scorePermit } from "../../src/lib/permit-score.ts";
 import { matchDirectory, permitTitle } from "../../src/lib/permits.ts";
@@ -27,12 +27,12 @@ test("trade: the permit type decides first", () => {
   assert.equal(classifyTrade({ type: "Residential Mechanical Permit" }), "HVAC");
   assert.equal(classifyTrade({ type: "Commercial Electrical Permit", description: "new construction of a church" }), "Electrical");
   assert.equal(classifyTrade({ type: "Electrical Sign New Construction" }), "Sign");
-  assert.equal(classifyTrade({ type: "Plumbing Permit", workClass: "Irrigation" }), "Irrigation");
+  assert.equal(classifyTrade({ type: "Plumbing Permit", workClass: "Irrigation" }), "Irrigation & Landscaping");
   assert.equal(classifyTrade({ type: "Residential Plumbing Permit" }), "Plumbing");
   assert.equal(classifyTrade({ type: "Residential Roofing Permit" }), "Roofing");
   assert.equal(classifyTrade({ type: "Residential Solar/PV Permit" }), "Solar");
   assert.equal(classifyTrade({ type: "Residential Pool/Spa Permit" }), "Pool & Spa");
-  assert.equal(classifyTrade({ type: "Residential Foundation Repair" }), "Foundation");
+  assert.equal(classifyTrade({ type: "Residential Foundation Repair" }), "Foundation & Concrete");
   assert.equal(classifyTrade({ type: "Residential Demolition Permit" }), "Demolition");
 });
 
@@ -46,6 +46,28 @@ test("trade: a general permit is read from what the work is", () => {
   assert.equal(classifyTrade({ type: "Building Permit", workClass: "New", description: "new 2-story single family residence" }), "General construction");
   assert.equal(classifyTrade({ type: "Building Permit", description: "tenant finish out suite 200" }), "General construction");
   assert.equal(classifyTrade({ type: "Misc", description: "inspection" }), "Other");
+});
+
+test("trade: every trade is recognised, and a whole building job is general construction", () => {
+  const of = (description, type = "Building Permit") => classifyTrade({ type, description });
+  assert.equal(of("interior painting and new flooring"), "Painting & Flooring");
+  assert.equal(of("replace driveway"), "Foundation & Concrete");
+  assert.equal(of("build a wood deck"), "Fence & Walls");
+  assert.equal(of("", "Driveway / Sidewalk Permit"), "Foundation & Concrete");
+  assert.equal(of("new single family residence with covered deck, doors and roof"), "General construction");
+  assert.equal(of("kitchen remodel, move plumbing and electrical"), "General construction");
+  assert.equal(of("addition of solar panels to roof"), "Solar");
+});
+
+test("only the trades we collect are kept, with a limit for each", () => {
+  const list = ["Roofing", "Sign", "Roofing", "Other", "Roofing", "Plumbing"].map((trade, i) => ({ trade, i }));
+  assert.deepEqual(capPerTrade(list, 2).map((p) => p.i), [0, 2, 5]);
+});
+
+test("score: a building permit type alone is not a big job", () => {
+  const cover = { cities: new Set(), stateCovered: true };
+  const r = scorePermit({ issued_on: null, value_usd: null, city: "X", description: "replace fence", permit_type: "Building Permit", property_class: "residential" }, cover);
+  assert.equal(r.parts[2].reason, "new work or replacement");
 });
 
 test("residential or commercial", () => {
@@ -98,7 +120,7 @@ test("score: fresh, valuable, local HVAC replacement is hot; old, small, unserve
   const hot = scorePermit({ issued_on: "2026-11-09", value_usd: 42000, city: "Houston", description: "replace 5 ton condenser and furnace", permit_type: "Mechanical Permit", property_class: "residential" }, cover, now);
   assert.equal(hot.tier, "hot");
   assert.equal(hot.score, 35 + 22 + (10 + 4) + 20, "fresh 35, high value 22, replacement 10 plus 4 for a 5 ton job, our city 20");
-  assert.match(hot.why, /^Fresh, high value, new system or replacement, big job, in a city we serve\.$/);
+  assert.match(hot.why, /^Fresh, high value, new work or replacement, big job, in a city we serve\.$/);
   const warm = scorePermit({ issued_on: "2026-10-30", value_usd: 8000, city: "Austin", description: "ac repair", permit_type: "Mechanical Permit", property_class: "residential" }, cover, now);
   assert.equal(warm.tier, "warm");
   const cold = scorePermit({ issued_on: "2026-08-01", value_usd: null, city: "Elsewhere", description: "", permit_type: "Mechanical Permit", property_class: "residential" }, { cities: new Set(), stateCovered: false }, now);

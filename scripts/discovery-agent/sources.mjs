@@ -1,6 +1,7 @@
 // Lead sources. Both are free: OpenStreetMap (Nominatim + Overpass, no key) and an optional Tavily web search (free tier key).
 
 import { cleanEmail } from "./email.mjs";
+import { osmTagsFor } from "./trades.mjs";
 import { UA, cleanUrl, formatPhone, hostOf, isBlockedHost, sleep, stateName } from "./util.mjs";
 
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
@@ -9,7 +10,7 @@ async function getJson(url, init = {}, tries = 2) {
   let last;
   for (let i = 0; i < tries; i++) {
     try {
-      const res = await fetch(url, { ...init, headers: { "User-Agent": UA, ...(init.headers ?? {}) }, signal: AbortSignal.timeout(130_000) });
+      const res = await fetch(url, { ...init, headers: { "User-Agent": UA, Accept: "application/json", ...(init.headers ?? {}) }, signal: AbortSignal.timeout(130_000) });
       if (res.ok) return await res.json();
       last = new Error(`${res.status} ${res.statusText}`);
     } catch (e) {
@@ -50,8 +51,8 @@ export function mapOsmElement(el) {
   };
 }
 
-/** HVAC businesses mapped on OpenStreetMap inside the place's bounding box. */
-export async function findOsm(location, fixturePath = process.env.OSM_FIXTURE) {
+/** Contractors mapped on OpenStreetMap inside the place's bounding box. */
+export async function findOsm(location, fixturePath = process.env.OSM_FIXTURE, queryText = "") {
   if (fixturePath) {
     // Test hook: use a saved Overpass response instead of calling the live API.
     const { readFileSync } = await import("node:fs");
@@ -60,15 +61,19 @@ export async function findOsm(location, fixturePath = process.env.OSM_FIXTURE) {
   }
   const box = await geocode(location);
   const bb = `${box.south},${box.west},${box.north},${box.east}`;
-  const query = `[out:json][timeout:110];(nwr["craft"="hvac"](${bb});nwr["shop"="hvac"](${bb}););out center tags;`;
+  const tags = osmTagsFor(queryText).map((t) => t.split("="));
+  const byKey = [...new Set(tags.map(([k]) => k))].map((key) => `nwr["${key}"~"^(${tags.filter(([k]) => k === key).map(([, v]) => v).join("|")})$"](${bb});`);
+  const query = `[out:json][timeout:110];(${byKey.join("")});out center tags;`;
   let data;
   let lastError;
-  for (const endpoint of OVERPASS) {
+  // These are shared free servers that are often at capacity: try each, then wait and try each once more.
+  for (const [i, endpoint] of [...OVERPASS, ...OVERPASS].entries()) {
+    if (i === OVERPASS.length) await sleep(30_000);
     try {
       data = await getJson(endpoint, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `data=${encodeURIComponent(query)}` }, 1);
       break;
     } catch (e) {
-      lastError = e;
+      lastError = e instanceof SyntaxError ? new Error("OpenStreetMap's servers are busy; the next run tries again") : e;
     }
   }
   if (!data) throw lastError ?? new Error("Overpass API unavailable");
@@ -79,7 +84,7 @@ export async function findOsm(location, fixturePath = process.env.OSM_FIXTURE) {
 /** Optional web search through Tavily (free tier). Returns candidate business sites; directories are filtered out. */
 export async function findWeb(location, queryText, apiKey, max = 10) {
   if (!apiKey) return [];
-  const queries = [`${queryText} ${location}`, `air conditioning and heating repair ${location}`, `furnace repair ${location}`];
+  const queries = [`${queryText} ${location}`, `licensed ${queryText} free estimate ${location}`, `${queryText} company ${location}`];
   const seen = new Set();
   const leads = [];
   for (const q of queries) {
@@ -137,7 +142,7 @@ const PLACES_FIELDS = [
 ].join(",");
 
 /**
- * HVAC businesses from the official Google Places API (New) Text Search. Needs GOOGLE_PLACES_API_KEY (Cloud billing enabled).
+ * Businesses from the official Google Places API (New) Text Search. Needs GOOGLE_PLACES_API_KEY (Cloud billing enabled).
  * Returns up to `max` leads (Google caps one search at 60 results, 20 per page).
  */
 export async function findGoogle(location, queryText, apiKey, max = 60) {

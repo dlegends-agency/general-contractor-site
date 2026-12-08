@@ -81,7 +81,8 @@ export function BidDetail({ row, unlock, compose, onClose }: { row: Row; unlock?
           <Fact label="Place of performance" value={place || null} />
           <Fact label="NAICS code" value={b.naics} />
           <Fact label="Product or service code" value={b.psc} />
-          <Fact label="Counted as HVAC work because" value={b.relevance} />
+          <Fact label="Trades" value={b.trades?.join(", ") || null} />
+          <Fact label="Why it matches" value={b.relevance} />
         </dl>
       </Section>
 
@@ -126,10 +127,11 @@ interface Props {
   emptyText: ReactNode;
 }
 
-/** Open federal HVAC notices ranked Hot, Warm and Cold, with filters and a detail panel. Used by the admin and by business owners. */
+/** Open federal notices ranked Hot, Warm and Cold, with filters and a detail panel. Used by the admin and by business owners. */
 export function BidBoard({ bids, error, cover, startCity = "all", unlock, compose, initialOpenId = null, intro, emptyText }: Props) {
   const [city, setCity] = useState(startCity);
   const [setAside, setSetAside] = useState("all");
+  const [trade, setTrade] = useState("all");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
 
@@ -137,12 +139,13 @@ export function BidBoard({ bids, error, cover, startCity = "all", unlock, compos
     const term = q.trim().toLowerCase();
     return bids
       .map((b) => ({ ...b, contacts: b.contacts ?? [] }))
-      .filter((b) => (city === "all" || b.city === city) && (setAside === "all" || (setAside === "yes" ? Boolean(b.set_aside_code) : !b.set_aside_code))
+      .filter((b) => (city === "all" || b.city === city) && (trade === "all" || Boolean(b.trades?.includes(trade))) && (setAside === "all" || (setAside === "yes" ? Boolean(b.set_aside_code) : !b.set_aside_code))
         && (!term || `${b.title} ${b.agency ?? ""} ${b.solicitation_number ?? ""} ${b.city ?? ""} ${b.naics ?? ""}`.toLowerCase().includes(term)))
       .map((b) => ({ b, ...scoreBid(b, cover) }))
       .sort((a, c) => c.score - a.score || (c.b.posted_at ?? "").localeCompare(a.b.posted_at ?? ""));
-  }, [bids, cover, city, setAside, q]);
+  }, [bids, cover, city, trade, setAside, q]);
   const cityList = [...new Set(bids.map((b) => b.city).filter((c): c is string => Boolean(c)))].sort();
+  const tradeList = [...new Set(bids.flatMap((b) => b.trades ?? []))].sort();
   const latest = bids.reduce((m, b) => (b.imported_at > m ? b.imported_at : m), "");
   const open = openId ? rows.find((r) => r.b.id === openId) ?? null : null;
 
@@ -154,6 +157,12 @@ export function BidBoard({ bids, error, cover, startCity = "all", unlock, compos
           <select value={city} onChange={(e) => setCity(e.target.value)} className={selectClass}>
             <option value="all">All cities</option>
             {cityList.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 font-medium text-slate-700">Trade
+          <select value={trade} onChange={(e) => setTrade(e.target.value)} className={selectClass}>
+            <option value="all">All trades</option>
+            {tradeList.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-2 font-medium text-slate-700">Set-aside

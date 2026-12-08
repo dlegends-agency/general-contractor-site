@@ -1,9 +1,9 @@
 // Public permit data from Socrata open-data portals (the same platform as data.texas.gov). No key is needed; set SOCRATA_APP_TOKEN
 // (free) to avoid being throttled. Property owners' names are never read or saved.
 
-import { buildPerson, buildPermit, dedupe } from "./classify.mjs";
+import { buildPerson, buildPermit, capPerTrade, dedupe } from "./classify.mjs";
 
-const UA = "TexasHVACNetworkBot/1.0 (business directory research)";
+const UA = "TexasContractorHubBot/1.0 (business directory research)";
 
 async function soda(host, id, params) {
   const url = `https://${host}/resource/${id}.json?${new URLSearchParams(params).toString()}`;
@@ -51,19 +51,18 @@ export function mapAustin(r) {
   });
 }
 
-/** SQL fragments that pick out heating, cooling and ventilation work in a free-text column. */
-const HVAC_WORDS = ["HVAC", "A/C", "AIR COND", "FURNACE", "HEAT PUMP", "CONDENSER", "MINI SPLIT", "MINI-SPLIT", "AIR HANDLER", "DUCT", "THERMOSTAT", "COOLING", "HEATING"];
-const likeAny = (column) => HVAC_WORDS.map((w) => `upper(${column}) like '%${w}%'`).join(" OR ");
 const isoDaysAgo = (days, now = new Date()) => new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+/** The most rows one request reads before they are sorted into trades. */
+const MAX_ROWS = "50000";
 
-/** Only heating, cooling and ventilation permits, issued in the last `days` days, newest first. */
-export async function fetchAustin({ limit = 200, days = 30, now = new Date() } = {}) {
+/** Permits of every trade we collect, issued in the last `days` days, newest first, at most `limit` per trade. */
+export async function fetchAustin({ limit = 100, days = 30, now = new Date() } = {}) {
   const rows = await soda("data.austintexas.gov", "3syk-w9eu", {
-    $where: `issue_date >= '${isoDaysAgo(days, now)}' AND permit_location is not null AND (permit_type_desc = 'Mechanical Permit' OR ${likeAny("description")})`,
+    $where: `issue_date >= '${isoDaysAgo(days, now)}' AND permit_location is not null`,
     $order: "issue_date DESC, permit_number DESC",
-    $limit: String(limit * 2),
+    $limit: MAX_ROWS,
   });
-  return dedupe(rows.map(mapAustin).filter((p) => p.trade === "HVAC")).slice(0, limit);
+  return capPerTrade(dedupe(rows.map(mapAustin)), limit);
 }
 
 // ---------------------------------------------------------------- Dallas: "Building Permits" (www.dallasopendata.com e7gq-4sah)
@@ -94,8 +93,8 @@ export function mapDallas(r) {
   });
 }
 
-/** Only heating, cooling and ventilation permits, issued in the last `days` days, newest first. */
-export async function fetchDallas({ limit = 200, days = 30, now = new Date() } = {}) {
+/** Permits of every trade we collect, issued in the last `days` days, newest first, at most `limit` per trade. */
+export async function fetchDallas({ limit = 100, days = 30, now = new Date() } = {}) {
   // The date is text, so the server cannot sort or compare it. Read one month at a time and keep what falls inside the window.
   const cutoff = isoDaysAgo(days, now);
   const found = [];
@@ -103,15 +102,15 @@ export async function fetchDallas({ limit = 200, days = 30, now = new Date() } =
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
     const pattern = `${String(d.getUTCMonth() + 1).padStart(2, "0")}/%/${String(d.getUTCFullYear()).slice(2)}`;
     const rows = await soda("www.dallasopendata.com", "e7gq-4sah", {
-      $where: `issued_date like '${pattern}' AND street_address is not null AND (upper(permit_type) like '%MECHANICAL%' OR ${likeAny("work_description")})`,
-      $limit: "5000",
+      $where: `issued_date like '${pattern}' AND street_address is not null`,
+      $limit: MAX_ROWS,
     });
     found.push(...rows.map(mapDallas));
   }
   const newest = found
-    .filter((p) => p.trade === "HVAC" && p.issued_on && p.issued_on >= cutoff)
+    .filter((p) => p.issued_on && p.issued_on >= cutoff)
     .sort((a, b) => b.issued_on.localeCompare(a.issued_on) || a.source_id.localeCompare(b.source_id));
-  return dedupe(newest).slice(0, limit);
+  return capPerTrade(dedupe(newest), limit);
 }
 
 export const SOURCES = {
@@ -120,8 +119,8 @@ export const SOURCES = {
 };
 
 // ---------------------------------------------------------------- Collin County: "Collin CAD Building Permits" (data.texas.gov 82ee-gbj5)
-// One dataset for the many cities of Collin County (Plano, Frisco, McKinney, Allen, Prosper, Melissa and more). It has no HVAC permit type, so
-// the work description is searched. Property owners' names are never read or saved; the data lists the contractor's or builder's name only.
+// One dataset for the many cities of Collin County (Plano, Frisco, McKinney, Allen, Prosper, Melissa and more). Its permit types are general, so
+// the trade is read from the work description. Property owners' names are never read or saved; the data lists the contractor's or builder's name only.
 const titleCity = (s) => String(s ?? "").toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).trim();
 
 export function mapCollin(r) {
@@ -144,17 +143,17 @@ export function mapCollin(r) {
   });
 }
 
-/** Only heating, cooling and ventilation permits, issued in the last `days` days, across every city in the county. */
-export async function fetchCollin({ limit = 200, days = 30, now = new Date() } = {}) {
+/** Permits of every trade we collect, issued in the last `days` days, across every city in the county, at most `limit` per trade. */
+export async function fetchCollin({ limit = 100, days = 30, now = new Date() } = {}) {
   // The county publishes a few weeks late, so always look back at least 90 days (the same permit is never saved twice).
   days = Math.max(days, 90);
   // Some rows carry impossible future dates, so the window also stops today.
   const rows = await soda("data.texas.gov", "82ee-gbj5", {
-    $where: `permitissueddate >= '${isoDaysAgo(days, now)}' AND permitissueddate <= '${isoDaysAgo(0, now)}T23:59:59' AND permitcomments is not null AND (${likeAny("permitcomments")})`,
+    $where: `permitissueddate >= '${isoDaysAgo(days, now)}' AND permitissueddate <= '${isoDaysAgo(0, now)}T23:59:59' AND permitcomments is not null`,
     $order: "permitissueddate DESC, permitnum DESC",
-    $limit: String(limit * 8),
+    $limit: MAX_ROWS,
   });
-  return dedupe(rows.map(mapCollin).filter((p) => p.trade === "HVAC" && p.address)).slice(0, limit * 4);
+  return capPerTrade(dedupe(rows.map(mapCollin).filter((p) => p.address)), limit);
 }
 
 SOURCES.collin = { label: "Collin County (Plano, Frisco, McKinney and more)", fetch: fetchCollin };
@@ -190,16 +189,21 @@ export function mapFortWorth(r) {
   });
 }
 
-/** Only heating, cooling and ventilation permits with an address, filed in the last `days` days, newest first. */
-export async function fetchFortWorth({ limit = 200, days = 30, now = new Date() } = {}) {
-  const since = isoDaysAgo(days, now);
-  const where = `File_Date >= DATE '${since}' AND Street_Name IS NOT NULL AND (UPPER(Permit_Type) LIKE '%MECH%' OR ${likeAny("B1_WORK_DESC")})`;
-  const params = new URLSearchParams({ where, outFields: FORT_WORTH_FIELDS, orderByFields: "File_Date DESC", resultRecordCount: String(Math.min(limit * 4, 2000)), f: "json" });
-  const res = await fetch(`${FORT_WORTH_URL}?${params}`, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`Fort Worth answered ${res.status}`);
-  const body = await res.json();
-  if (body.error) throw new Error(`Fort Worth: ${body.error.message}`);
-  return dedupe((body.features ?? []).map((f) => mapFortWorth(f.attributes)).filter((p) => p.trade === "HVAC" && p.address)).slice(0, limit * 4);
+/** Permits of every trade we collect that have an address, filed in the last `days` days, newest first, at most `limit` per trade. */
+export async function fetchFortWorth({ limit = 100, days = 30, now = new Date() } = {}) {
+  const where = `File_Date >= DATE '${isoDaysAgo(days, now)}' AND Street_Name IS NOT NULL`;
+  const features = [];
+  // The service sends at most 2,000 rows at a time, so it is read page by page.
+  for (let page = 0; page < 15; page++) {
+    const params = new URLSearchParams({ where, outFields: FORT_WORTH_FIELDS, orderByFields: "File_Date DESC", resultOffset: String(page * 2000), resultRecordCount: "2000", f: "json" });
+    const res = await fetch(`${FORT_WORTH_URL}?${params}`, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(60_000) });
+    if (!res.ok) throw new Error(`Fort Worth answered ${res.status}`);
+    const body = await res.json();
+    if (body.error) throw new Error(`Fort Worth: ${body.error.message}`);
+    features.push(...(body.features ?? []));
+    if (!body.exceededTransferLimit) break;
+  }
+  return capPerTrade(dedupe(features.map((f) => mapFortWorth(f.attributes)).filter((p) => p.address)), limit);
 }
 
 SOURCES.fortworth = { label: "Fort Worth", fetch: fetchFortWorth };

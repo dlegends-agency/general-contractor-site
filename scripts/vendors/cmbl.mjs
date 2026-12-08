@@ -6,13 +6,13 @@
 import { csvRows } from "../bids/csv.mjs";
 import { cleanEmail } from "../discovery-agent/email.mjs";
 import { formatPhone, stateName } from "../discovery-agent/util.mjs";
-import { hvacScore, MIN_VENDOR_SCORE } from "./nigp.mjs";
+import { tradeScore, MIN_VENDOR_SCORE } from "./nigp.mjs";
 
 export const CMBL_FILES = {
   vendors: "https://www.comptroller.texas.gov/auto-data/purchasing/web_name.csv",
   classes: "https://www.comptroller.texas.gov/auto-data/purchasing/vnr_clas.csv",
 };
-const UA = "TexasHVACNetworkBot/1.0 (business directory research)";
+const UA = "TexasContractorHubBot/1.0 (business directory research)";
 
 async function rowsOf(text) {
   const out = [];
@@ -60,7 +60,7 @@ export async function parseClassesRaw(text) {
   return byVid;
 }
 
-/** One vendor row + its codes -> the shape saved in gov_vendors, or null when it is not an HVAC-relevant Texas vendor. */
+/** One vendor row + its codes -> the shape saved in gov_vendors, or null when it does no work in any lead trade. */
 export function mapCmblVendor(r, codes, map, { today = new Date().toISOString().slice(0, 10) } = {}) {
   const name = r.WEB_NAME_VENDOR_NAME;
   if (!r.WEB_VID || !name) return null;
@@ -91,11 +91,11 @@ export function mapCmblVendor(r, codes, map, { today = new Date().toISOString().
     registration: { cmbl_vendor_no: r.WEB_VENDOR_NO || null, texas_office: r.WEB_TX_OFFICE_FLAG === "Y", hub_expires: r.WEB_HUB_EXPIRE_DATE || null },
     source_updated_on: today,
   };
-  vendor.hvac_score = hvacScore(vendor, map);
+  vendor.hvac_score = tradeScore(vendor, map);
   return vendor.hvac_score >= MIN_VENDOR_SCORE ? vendor : null;
 }
 
-/** Downloads (or reads the given texts) and returns { vendors, total } where vendors are the HVAC-relevant Texas ones. */
+/** Downloads (or reads the given texts) and returns { vendors, total } where vendors are the Texas contractors. */
 export async function loadCmbl(map, { state = "Texas", vendorsText, classesText, fetchFn = fetch, log = () => {} } = {}) {
   const vText = vendorsText ?? (await download(CMBL_FILES.vendors, fetchFn));
   const cText = classesText ?? (await download(CMBL_FILES.classes, fetchFn));

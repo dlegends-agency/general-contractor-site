@@ -6,7 +6,7 @@ Contractor portal (routes under `/contractor`): login, leads, business profile, 
 ## Interface
 - Default exports: `ContractorLayout`, `ContractorHome`, `ContractorLeads`, `ContractorBusiness`, `ContractorBilling`, `ContractorAccount`, `ContractorLoginPage`.
 - Named: `ContractorMessages` (route `/contractor/messages`), `PerformancePanel` (last-30-days funnel, spend and speed), `LeadHistory` (one lead's steps for this business), `ClaimListing`, `ConnectGoogle`, `HoursEditor`, `PhotosPanel` (profile picture and cover photo upload; paid plan).
-- Default export `ContractorRecommendations` (route `/contractor/recommendations`): the business shows or hides each customer recommendation and features one (paid plan), through `my_recommendations`, `decide_my_recommendation` and `feature_my_recommendation`.
+- Default exports `ContractorReviews` (`/contractor/reviews`, live Google reviews), `ContractorReviewRequests` (`/contractor/review-requests`) and `ContractorCampaigns` (`/contractor/campaigns`); see `supabase/update-2026-12-08-reviews.sql`.
 - `api.ts`: `callApi`, `ApiResult`.
 - `context.ts`: `ContractorContext`, `useContractor`, `ContractorState`.
 - `useMyLeads.ts`: `useMyLeads`, `ago`.

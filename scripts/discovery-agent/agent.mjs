@@ -8,7 +8,7 @@ import { isKnown } from "./db.mjs";
 import { hostOf, mapConcurrent, parseLocation, formatPhone, stateName } from "./util.mjs";
 
 const SUPPLIER_RE = /(supply|supplies|wholesale|distribut\w*|parts|manufactur\w*)/i;
-const MIN_SCORE = 4; // site must read like an HVAC contractor
+const MIN_SCORE = 4; // site must read like a contractor
 
 /** Turns the evidence for one lead into a candidate row, or null when it should be dropped. Pure, so it can be tested offline. */
 export function decide(lead, site, llm, location) {
@@ -20,11 +20,11 @@ export function decide(lead, site, llm, location) {
   if (SUPPLIER_RE.test(lead.name)) return { drop: `looks like a parts supplier, not a contractor (${lead.name})` };
   if (site && !site.ok) notes.push(`Website not read: ${site.reason}`);
 
-  if (llm && !llm.isHvac) return { drop: `not an HVAC contractor per AI review (${lead.name})` };
-  if (site?.ok && !llm && lead.origin === "web" && site.score < MIN_SCORE) return { drop: `site does not look like an HVAC contractor (${lead.name})` };
+  if (llm && !llm.isContractor) return { drop: `not a contractor per AI review (${lead.name})` };
+  if (site?.ok && !llm && lead.origin === "web" && site.score < MIN_SCORE) return { drop: `site does not look like a contractor (${lead.name})` };
   if (lead.origin === "web" && !(site?.ok)) return { drop: `web lead could not be verified (${lead.name})` };
 
-  const verified = Boolean(site?.ok && (llm ? llm.isHvac : site.score >= MIN_SCORE));
+  const verified = Boolean(site?.ok && (llm ? llm.isContractor : site.score >= MIN_SCORE));
   const addr = site?.address;
   const phone = formatPhone(llm?.phone) ?? site?.phone ?? lead.phone ?? null;
   const email = site?.ok && site.email ? site.email : lead.email ?? null; // from the business's own website first, then OpenStreetMap
@@ -48,7 +48,7 @@ export function decide(lead, site, llm, location) {
   if (street && city) confidence += 10;
   if (services.length) confidence += 5;
   if (site?.hasJsonLd) confidence += 5;
-  if (llm?.isHvac) confidence += 5;
+  if (llm?.isContractor) confidence += 5;
   if (lead.origin === "web" && llm && !llm.servesTarget) confidence -= 20;
   confidence = Math.max(0, Math.min(100, confidence));
 
@@ -130,8 +130,8 @@ export async function runJob(job, db, env, { log = () => {}, dryRun = false } = 
     let leads = [];
 
     try {
-      const osm = await findOsm(job.location);
-      say(`OpenStreetMap: ${osm.leads.length} HVAC businesses mapped around "${osm.area.split(",").slice(0, 2).join(",")}".`);
+      const osm = await findOsm(job.location, undefined, job.query);
+      say(`OpenStreetMap: ${osm.leads.length} contractors mapped around "${osm.area.split(",").slice(0, 2).join(",")}".`);
       leads.push(...osm.leads);
     } catch (e) {
       say(`OpenStreetMap lookup failed: ${e.message}`);
@@ -140,7 +140,7 @@ export async function runJob(job, db, env, { log = () => {}, dryRun = false } = 
     if (env.GOOGLE_PLACES_API_KEY) {
       try {
         const g = await findGoogle(job.location, job.query, env.GOOGLE_PLACES_API_KEY, 60);
-        say(`Google Business: ${g.length} HVAC businesses.`);
+        say(`Google Business: ${g.length} businesses.`);
         leads.push(...g);
       } catch (e) {
         say(`Google Places lookup failed: ${e.message}`);

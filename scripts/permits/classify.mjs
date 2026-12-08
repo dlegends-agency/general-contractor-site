@@ -1,6 +1,8 @@
 // Turns one raw permit into the four things we show: the trade, the project value, residential or commercial, and a one-line summary.
 // Plain rules, no AI and no cost, so the same permit always gets the same answer and it can be tested offline.
 
+import { isLeadTrade } from "../lead-trades.mjs";
+
 /** Permit types that already name the trade, checked first. */
 const TYPE_TRADES = [
   [/sign\b/i, "Sign"],
@@ -10,11 +12,14 @@ const TYPE_TRADES = [
   [/solar|photovoltaic|\bpv\b/i, "Solar"],
   [/roof/i, "Roofing"],
   [/pool|\bspa\b/i, "Pool & Spa"],
-  [/foundation/i, "Foundation"],
+  [/foundation|driveway|sidewalk|concrete|flatwork/i, "Foundation & Concrete"],
   [/demolition|\bdemo\b/i, "Demolition"],
-  [/irrigation|sprinkler/i, "Irrigation"],
-  [/fence|retaining wall/i, "Fence & Walls"],
+  [/irrigation|sprinkler|landscap/i, "Irrigation & Landscaping"],
+  [/fence|retaining wall|\bdeck\b/i, "Fence & Walls"],
 ];
+
+/** A whole building job (new building, addition, remodel). It mentions many trades, so it is checked before the single-trade words. */
+const WHOLE_JOB = /\bnew\b.{0,25}(stor(y|ies)|single[- ]family|\bhome\b|\bhouse\b|residence|dwelling|duplex|condo|townho(me|use))|new construction of|\baddition\b(?! of)|remodel|renovation|finish[- ]?out|build[- ]?out/i;
 
 /** Words in the description or work class, used when the permit type is general (a "building" permit). */
 const TEXT_TRADES = [
@@ -22,24 +27,26 @@ const TEXT_TRADES = [
   ["Solar", /solar|photovoltaic|\bpv\b/i],
   ["Roofing", /\broof(ing)?\b|re-?roof|shingle/i],
   ["Pool & Spa", /\bpool\b|\bspa\b/i],
-  ["Foundation", /foundation|pier and beam|slab repair/i],
-  ["Irrigation", /irrigation|sprinkler|backflow/i],
+  ["Foundation & Concrete", /foundation|pier and beam|slab repair|driveway|sidewalk|concrete|flatwork/i],
+  ["Irrigation & Landscaping", /irrigation|sprinkler|backflow|landscap/i],
   ["Plumbing", /plumbing|water heater|sewer|water line|gas line|repipe/i],
   ["Electrical", /electrical|rewire|panel upgrade|service upgrade|generator|ev charg|charging station/i],
   ["Demolition", /demolition|\bdemo\b/i],
-  ["Fence & Walls", /\bfence\b|retaining wall/i],
+  ["Fence & Walls", /\bfence\b|retaining wall|\bdeck\b|pergola/i],
   ["Sign", /\bsigns?\b/i],
   ["Windows & Doors", /\bwindows?\b|\bdoors?\b/i],
+  ["Painting & Flooring", /\bpaint(ing)?\b|flooring|drywall|sheetrock|floor tile/i],
 ];
 
 const GENERAL = /new construction|\bnew\b.{0,25}(stor(y|ies)|single|home|house|building|residence|dwelling|duplex|condo|townhome)|alteration|addition|remodel|renovation|finish[- ]?out|tenant|interior|build[- ]?out|accessory|garage|carport|shell/i;
 
-/** The trade a permit is for: HVAC, Plumbing, Electrical, Roofing, Solar, Pool & Spa, Foundation, Irrigation, Demolition, Fence & Walls, Sign, General construction or Other. */
+/** The trade a permit is for: one of LEAD_TRADES (scripts/lead-trades.mjs), or "Sign" or "Other", which are not collected. */
 export function classifyTrade({ type = "", workClass = "", description = "", contractorTrade = "" } = {}) {
   const typeText = String(type);
   const plumbingIrrigation = /plumbing/i.test(typeText) && /irrigation|sprinkler|backflow/i.test(`${workClass} ${description}`);
-  if (plumbingIrrigation) return "Irrigation";
+  if (plumbingIrrigation) return "Irrigation & Landscaping";
   for (const [re, trade] of TYPE_TRADES) if (re.test(typeText)) return trade;
+  if (WHOLE_JOB.test(`${workClass} ${description}`)) return "General construction";
   const text = `${workClass} ${description} ${contractorTrade}`;
   for (const [trade, re] of TEXT_TRADES) if (re.test(text)) return trade;
   if (GENERAL.test(`${typeText} ${workClass} ${description}`)) return "General construction";
@@ -129,6 +136,16 @@ export function buildPerson({ role, company, name, phone, email, website, addres
     zip: tidy(zip)?.replace(/-$/, "") ?? null,
   };
   return person.company || person.name ? person : null;
+}
+
+/** Keeps the trades we collect, at most `limit` permits of each, in the order given (newest first). */
+export function capPerTrade(permits, limit) {
+  const seen = new Map();
+  return permits.filter((p) => {
+    if (!isLeadTrade(p.trade)) return false;
+    seen.set(p.trade, (seen.get(p.trade) ?? 0) + 1);
+    return seen.get(p.trade) <= limit;
+  });
 }
 
 /** Turns the pieces a source gives us into the row we save. */

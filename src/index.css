@@ -122,6 +122,11 @@ html.reveal-ready [data-reveal].is-visible { opacity: 1; transform: none; }
 .ticker-track { animation: ticker 45s linear infinite; }
 .ticker:hover .ticker-track { animation-play-state: paused; }
 
+/* The signed-in dashboards use softer, rounder cards than the public pages. */
+.dashboard .rounded-lg { border-radius: 0.5rem; }
+.dashboard .rounded-xl { border-radius: 0.75rem; }
+.dashboard .rounded-2xl { border-radius: 1rem; }
+
 details[open] > p { animation: fade-up 0.3s ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {

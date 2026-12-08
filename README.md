@@ -17,7 +17,7 @@ Single-page React app, prerendered at build time, backed by Supabase (Postgres +
 ### Local Interface & Invariants
 - `vite.config.ts`: dev server on port 3100; alias `@` resolves to `./src`.
 - `eslint.config.js`: lints `**/*.{ts,tsx}`; ignores `dist`, `.ssr`, `functions`, `scripts`, `supabase`.
-- `.github/workflows/`: `discovery-agent.yml` (cron every 6 hours), `load-zip-data.yml` (runs `scripts/load-zip-centroids.mjs`), `notify-flush.yml` (cron every 10 minutes).
+- `.github/workflows/`: the scrapers, `permits-import.yml`, `bids-import.yml`, `discovery-agent.yml` (every 6 hours), `vendor-sync.yml` and `load-zip-data.yml`. The email senders (`notify-flush.yml`, `opportunity-alerts.yml`) and `auto-merge.yml`, mentioned further down, are not in this copy yet.
 
 ### Subdirectories & System Boundaries
 - src: [./src/README.md](./src/README.md) - browser app and SSR entry: pages, components, config, lib.
@@ -87,6 +87,8 @@ Replace the domain in `public/robots.txt` with your real one.
 
 ## Supabase setup
 
+**Empty project:** paste `supabase/setup-all.sql` into the SQL Editor and run it once; it replaces the file-by-file steps below. Create your admin user first (Authentication > Users > Add user), or run the file again afterwards. It is built from the other SQL files with `node scripts/build-setup-sql.mjs`.
+
 1. Run, in order, in the SQL Editor: `supabase/schema.sql`, `supabase/schema-blog-analytics.sql`, `supabase/schema-directory.sql`, `supabase/schema-contact.sql` (Contact page messages), `supabase/schema-discovery.sql` (business discovery), `supabase/schema-contractors.sql` (contractor accounts, plans, assigned leads), `supabase/schema-profiles.sql` (opening hours, license and verified marks, customer recommendations, photos), `supabase/schema-customers.sql` (customer accounts), then (optional) `supabase/seed-blog-posts.sql` for 9 starter articles and `supabase/seed-listings.sql` for 24 starter directory listings.
 2. Authentication > Users > Add user (auto-confirm), then run the `insert into admin_users` snippet at the bottom of `schema.sql`.
 3. Sign in at `/admin/login`. The Overview (`/admin`) auto-refreshes every 30 seconds (Live toggle), shows KPIs vs the previous period, most-viewed cities, and business registrations with Approve / Decline actions. Leads: `/admin/leads`. Blog: `/admin/blog`. Analytics: `/admin/analytics`.
@@ -108,7 +110,7 @@ Photos in `public/images/` are free-license stock photos from Pexels. Credits ar
 
 `/admin/listings` has search, status/city/source filters, sorting, bulk publish/hide/delete, CSV export and a source badge (submitted, seeded, found by agent, added by admin).
 `/admin/listings/discover` ("Find businesses") lets you define searches by location (for example "Austin, TX"), run them, and review the results as candidates with a confidence score and a Verified badge.
-A free **discovery agent** (`scripts/discovery-agent`, run by the GitHub Actions workflow `.github/workflows/discovery-agent.yml` every 6 hours) finds HVAC businesses on OpenStreetMap (plus optional web search), visits each business's **own website** to confirm the phone, address and services (robots.txt respected), and drops directories, suppliers and non-contractors. No Google Cloud account or paid API is involved, and Google Maps is not scraped.
+A free **discovery agent** (`scripts/discovery-agent`, run by the GitHub Actions workflow `.github/workflows/discovery-agent.yml` every 6 hours) finds contractors of any trade on OpenStreetMap (plus optional web search), visits each business's **own website** to confirm the phone, address and services (robots.txt respected), and drops directories, suppliers and non-contractors. No Google Cloud account or paid API is involved, and Google Maps is not scraped.
 Importing a candidate creates a **pending** listing that you review and publish yourself. Setup (GitHub secrets, optional free keys, optional instant "Run now") is in `scripts/discovery-agent/README.md`.
 
 ## Contractor accounts, pricing and payments
@@ -157,6 +159,22 @@ Until these are set the Billing page says payments are not switched on yet, and 
 4. Add the key to Cloudflare Pages as a **Secret** named `GOOGLE_PLACES_API_KEY` and redeploy. Run `supabase/schema-contractors.sql` again so the `google_place_id` column exists.
 5. Each paid, connected listing costs one Places API request each time it is viewed: on its own page, and on a directory card once the card scrolls into view. Basic listings never call Google. The business is found by searching Google for its saved name, city and state. `npm run test:google` checks the helper logic offline.
 
+### Turning on review requests and customer campaigns
+
+Contractors on a paid plan get **Google Reviews**, **Review Requests** and **Customer Campaigns** in their dashboard. Customers are the clients on their projects.
+
+1. Supabase > SQL Editor: run `supabase/update-2026-12-08-reviews.sql`.
+2. Google reviews: `GOOGLE_PLACES_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` in Cloudflare Pages (same as star ratings above). Google returns at most five reviews per business, and requests with reviews are billed at a higher rate.
+3. Email: `RESEND_API_KEY`, `NOTIFY_FROM_EMAIL`, `NOTIFY_SECRET` (see "email alerts" below).
+4. Text messages (optional): create a Twilio account, register your business for US texting (A2P 10DLC), then add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (Secret) and `TWILIO_FROM`.
+5. The timer: the database sends due messages every 10 minutes (`pg_cron`). It needs your site address and the same secret, once, in the SQL Editor:
+
+   ```sql
+   insert into public.notification_settings (id, endpoint, secret)
+   values (1, 'https://YOUR-SITE/api/notify/send', 'YOUR_NOTIFY_SECRET')
+   on conflict (id) do update set endpoint = excluded.endpoint, secret = excluded.secret;
+   ```
+
 ### Turning on the CAPTCHA (Cloudflare Turnstile)
 
 Every sign-up, sign-in and public form (service request, contact, list your business, recommendations) can show a Cloudflare Turnstile check. It is free. Until it is set up, forms work without it.
@@ -185,8 +203,8 @@ Two separate lead sources, each in its own table, importer and admin page, and b
 
 | Source | Table | Importer | Admin page | Runs |
 | --- | --- | --- | --- | --- |
-| HVAC building permits (Austin, Dallas and Collin County open data) | `public_permits` | `scripts/permits` | Admin > Permits | every day 8:00 AM Philippine time |
-| Open federal HVAC bids in Texas (SAM.gov) | `gov_bids` | `scripts/bids` | Admin > Government bids | every day 8:30 AM Philippine time |
+| Building permits of every trade (Austin, Dallas and Collin County open data) | `public_permits` | `scripts/permits` | Admin > Permits | every day 8:00 AM Philippine time |
+| Open federal contractor bids in Texas (SAM.gov) | `gov_bids` | `scripts/bids` | Admin > Government bids | every day 8:30 AM Philippine time |
 
 Run `supabase/schema-permits.sql`, `supabase/schema-bids.sql`, then `supabase/schema-opportunities.sql`. Contractors never read the two tables: the database sends each lead to every business within reach of its address (its city or listed cities, or within its travel radius of its business ZIP, the same rule as website requests). They see everything except the phone number and email (for a permit also the website and city record link; for a bid the SAM.gov links), which unlock for $5 (Featured) or $10 per lead through `/api/stripe/unlock-opportunity`. Website requests work the same way: everything but phone, email and street address is visible. Each lead is scored Hot, Warm or Cold with the reasons. See `scripts/permits/README.md` and `scripts/bids/README.md`.
 
@@ -261,7 +279,7 @@ Optional env vars: `VITE_LEGAL_ENTITY` (registered business name) and `VITE_LEGA
 
 The logo is `public/logo.png` (shown by `src/components/Logo.tsx`); its emblem is `public/favicon.png` and `public/apple-touch-icon.png`. The share image is `public/og-default.png`. The brand name is `siteConfig.brand.name` (Texas Contractor Hub) and colors are in `src/index.css`.
 
-This site was copied from an HVAC site. Still HVAC-only: the permit and bid importers, the business discovery agent, the Supabase seed files and the `public/blog/` covers. `docs/` still describes the HVAC version. Google Tag Manager and Clarity are off until this site has its own IDs.
+This site was copied from an HVAC site. Still HVAC-only: the Supabase seed files and the `public/blog/` covers. `docs/` still describes the HVAC version. Google Tag Manager and Clarity are off until this site has its own IDs.
 
 ## Motion
 

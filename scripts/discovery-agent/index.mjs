@@ -2,7 +2,7 @@
 //   node scripts/discovery-agent/index.mjs                         run every due job (needs SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY)
 //   node scripts/discovery-agent/index.mjs --job <uuid>            run one job now
 //   node scripts/discovery-agent/index.mjs --backfill-emails [--limit 200]   look for the email of businesses that have a website but no email
-//   node scripts/discovery-agent/index.mjs --dry-run --location "Austin, TX" [--max 10]   no database needed; prints what it would save
+//   node scripts/discovery-agent/index.mjs --dry-run --location "Austin, TX" [--query "roofing contractor"] [--max 10]   no database needed; prints what it would save
 
 import { runBackfill, runJob } from "./agent.mjs";
 import { buildKnown, createMemoryDb, createSupabaseDb } from "./db.mjs";
@@ -26,7 +26,7 @@ if (flag("dry-run")) {
     console.error('Dry run needs --location "City, ST"');
     process.exit(1);
   }
-  const job = { id: "dry-run", label: "dry run", query: arg("query") ?? "HVAC contractor", location, max_results: Number(arg("max") ?? 10) };
+  const job = { id: "dry-run", label: "dry run", query: arg("query") ?? "General contractor", location, max_results: Number(arg("max") ?? 10) };
   const db = createMemoryDb({ jobs: [job], known: buildKnown({}) });
   await runJob(job, db, env, { log, dryRun: true });
   process.exit(0);

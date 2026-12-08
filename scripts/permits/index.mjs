@@ -1,15 +1,15 @@
-// Pulls recent public HVAC permits (heating, cooling and ventilation only) from city open-data portals, names the trade, reads the
+// Pulls recent public building permits of every trade on the site (scripts/lead-trades.mjs) from city open-data portals, names the trade, reads the
 // project value, marks residential or commercial and writes a one-line summary, then saves them to the `public_permits` table.
 // Admin > Permits ranks them Hot, Warm and Cold. It runs every day at 8:00 AM Philippine time (see .github/workflows/permits-import.yml).
 //
 //   node scripts/permits/index.mjs --dry-run                       print what would be saved, ranked (needs no database)
-//   node scripts/permits/index.mjs                                 save the HVAC permits of the last 30 days, up to 200 per city
-//   node scripts/permits/index.mjs --days 14 --per-city 100        a shorter window, fewer permits
+//   node scripts/permits/index.mjs                                 save the permits of the last 30 days, up to 100 of each trade per city
+//   node scripts/permits/index.mjs --days 14 --per-trade 50        a shorter window, fewer permits
 //   node scripts/permits/index.mjs --cities austin,dallas          only these cities
 //   node scripts/permits/index.mjs --email-limit 900               look up more contractor emails this run (default 600)
 // Only permits whose contractor has a name, a phone number AND an email address are kept; the rest are dropped (and removed if saved earlier).
 //   node scripts/permits/index.mjs --dry-run --served "Houston"    cities you serve, for the ranking in a dry run
-// Saving needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. The same permit is never saved twice, and anything that is not HVAC is removed.
+// Saving needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. The same permit is never saved twice.
 
 import { createClient } from "@supabase/supabase-js";
 import { firecrawlSummary } from "../discovery-agent/firecrawl.mjs";
@@ -21,7 +21,7 @@ const arg = (name) => {
   return i > -1 ? process.argv[i + 1] : undefined;
 };
 const dryRun = process.argv.includes("--dry-run");
-const limit = Math.max(1, Math.min(1000, Number(arg("per-city") ?? 200)));
+const limit = Math.max(1, Math.min(1000, Number(arg("per-trade") ?? arg("per-city") ?? 100))); // per city and trade (--per-city is the old name)
 const days = Math.max(1, Math.min(365, Number(arg("days") ?? 30)));
 const emailLimit = Math.max(0, Math.min(2000, Number(arg("email-limit") ?? 600)));
 const skipEmails = process.argv.includes("--no-emails");
@@ -41,7 +41,7 @@ for (const key of cities) {
   }
   try {
     const permits = await source.fetch({ limit, days });
-    console.log(`${source.label}: ${permits.length} HVAC permits from the last ${days} days.`);
+    console.log(`${source.label}: ${permits.length} permits from the last ${days} days.`);
     all.push(...permits);
   } catch (e) {
     console.error(`${source.label}: could not be read (${e.message}).`);
@@ -49,9 +49,21 @@ for (const key of cities) {
   }
 }
 
+/** Every row of a table: Supabase sends at most 1,000 at a time. */
+async function allRows(table, columns) {
+  const rows = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await sb.from(table).select(columns).order(table === "contractor_contacts" ? "key" : "id").range(from, from + 999);
+    if (error) return { data: rows, error };
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  return { data: rows, error: null };
+}
+
 /** Contractors already known to your directory or the discovery candidates (an email there needs no lookup), and the remembered answers. */
 const store = {
-  loadCache: async () => (sb ? ((await sb.from("contractor_contacts").select("*").limit(20000)).data ?? []) : []),
+  loadCache: async () => (sb ? (await allRows("contractor_contacts", "*")).data : []),
   loadKnown: async () => {
     const known = new Map();
     if (!sb) return known;
@@ -61,8 +73,8 @@ const store = {
       if (digits10(phone)) known.set(`phone:${digits10(phone)}`, value);
       if (plainCompany(name).length >= 4) known.set(`name:${plainCompany(name)}`, value);
     };
-    for (const l of (await sb.from("listings").select("business_name,phone,email,website").limit(20000)).data ?? []) add(l.business_name, l.phone, l.email, l.website);
-    for (const c of (await sb.from("listing_candidates").select("name,phone,email,website").limit(20000)).data ?? []) add(c.name, c.phone, c.email, c.website);
+    for (const l of (await allRows("listings", "business_name,phone,email,website")).data) add(l.business_name, l.phone, l.email, l.website);
+    for (const c of (await allRows("listing_candidates", "name,phone,email,website")).data) add(c.name, c.phone, c.email, c.website);
     return known;
   },
   saveCache: dryRun || !sb ? undefined : async (rows) => {
@@ -113,11 +125,8 @@ for (let i = 0; i < all.length; i += 500) {
     process.exit(1);
   }
 }
-// Only HVAC is kept: remove anything else that an earlier run saved.
-const removed = await sb.from("public_permits").delete({ count: "exact" }).neq("trade", "HVAC");
-if (removed.error) console.error(`Could not remove non-HVAC permits: ${removed.error.message}`);
 // Also remove anything saved earlier that has no contractor with a name, phone and email.
-const { data: saved, error: savedError } = await sb.from("public_permits").select("id,source,people").limit(50000);
+const { data: saved, error: savedError } = await allRows("public_permits", "id,source,people");
 let incomplete = 0;
 if (savedError) console.error(`Could not check saved permits: ${savedError.message}`);
 else {
@@ -125,5 +134,5 @@ else {
   incomplete = ids.length;
   for (let i = 0; i < ids.length; i += 100) await sb.from("public_permits").delete().in("id", ids.slice(i, i + 100));
 }
-console.log(`\nSaved ${all.length} HVAC permits with a contractor name, phone and email${removed.count ? `, removed ${removed.count} that were not HVAC` : ""}${incomplete ? `, removed ${incomplete} without full contact details` : ""}. See them in Admin > Permits.`);
+console.log(`\nSaved ${all.length} permits with a contractor name, phone and email${incomplete ? `, removed ${incomplete} without full contact details` : ""}. See them in Admin > Permits.`);
 process.exit(process.exitCode ?? 0);
