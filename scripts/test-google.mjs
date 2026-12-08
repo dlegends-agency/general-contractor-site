@@ -1,6 +1,6 @@
 // Offline tests for the Google Places helpers. Run: npm run test:google
 import assert from "node:assert/strict";
-import { isPaidNow, isPhotoName, isPlaceId, parseCandidates, parsePhoto, parseRating } from "../functions/_lib/google.ts";
+import { findBusiness, isPaidNow, isPhotoName, isPlaceId, parseCandidates, parsePhoto, parseRating } from "../functions/_lib/google.ts";
 import { onRequestGet as photo } from "../functions/api/google/photo.ts";
 
 assert.ok(isPlaceId("ChIJN1t_tDeuEmsRUsoyG83frY4") && !isPlaceId("short") && !isPlaceId("../etc/passwd") && !isPlaceId(null));
@@ -27,6 +27,29 @@ assert.equal(isPaidNow({ plan: null }, now), false);
 assert.equal(isPaidNow({ plan: "featured", plan_until: null }, now), true);
 assert.equal(isPaidNow({ plan: "featured", plan_until: "2026-07-01T00:00:00Z" }, now), true);
 assert.equal(isPaidNow({ plan: "featured", plan_until: "2026-05-01T00:00:00Z" }, now), false);
+// --- finding the listing's own business
+{
+  const real = globalThis.fetch;
+  const sent = [];
+  const place = (n, name, address) => ({ id: `ChIJ${String(n).padStart(20, "0")}`, displayName: { text: name }, ...(address ? { formattedAddress: address } : {}) });
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push(body);
+    const places = body.textQuery.startsWith("+1 ") ? [place(1, "Texas Builders GC")] : [place(2, "Apex Construction", "224 E Houston St"), place(3, "Texas Builders General Contracting LLC"), place(1, "Texas Builders GC")];
+    return new Response(JSON.stringify({ places }), { status: 200 });
+  };
+  const listing = { business_name: "Texas Builders General Contracting", city: "Sherman", state: "Texas", phone: "(972) 439-5325" };
+  const found = await findBusiness({ GOOGLE_PLACES_API_KEY: "k" }, listing);
+  assert.deepEqual(sent.map((b) => b.textQuery), ["+1 972-439-5325", "Texas Builders General Contracting Sherman Texas"]);
+  assert.ok(sent.every((b) => b.includePureServiceAreaBusinesses === true), "businesses with no street address are included");
+  assert.deepEqual(found.map((c) => c.name), ["Texas Builders General Contracting LLC", "Texas Builders GC", "Apex Construction"], "name match first, no repeats");
+  assert.equal(found[0].address, "");
+  sent.length = 0;
+  await findBusiness({ GOOGLE_PLACES_API_KEY: "k" }, { ...listing, phone: null });
+  assert.equal(sent.length, 1, "no phone, no phone search");
+  globalThis.fetch = real;
+}
+
 // --- photos
 const name = "places/ChIJN1t_tDeuEmsRUsoyG83frY4/photos/AUy1Yp3abc_-9";
 assert.ok(isPhotoName(name) && !isPhotoName("places/x/photos/") && !isPhotoName("../places/a/photos/b") && !isPhotoName("places/a/photos/b/c") && !isPhotoName(null));

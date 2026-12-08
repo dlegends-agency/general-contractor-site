@@ -1,7 +1,7 @@
 // POST /api/google/link { placeId: string | null }  (Authorization: Bearer <Supabase access token>)
 // Connects the contractor's listing to one of the Google matches (or disconnects it with null).
-// The place must appear in a fresh search for the listing's own name and city, so an account cannot attach someone else's rating.
-import { isPlaceId, searchPlaces } from "../../_lib/google";
+// The place must appear in a fresh search for the listing's own phone number, name and city, so an account cannot attach someone else's rating.
+import { findBusiness, isPlaceId, type BusinessDetails } from "../../_lib/google";
 import { db, getUser, json, ownedListingId, type Env } from "../../_lib/stripe";
 
 export const onRequestPost = async ({ env, request }: { env: Env; request: Request }) => {
@@ -18,11 +18,11 @@ export const onRequestPost = async ({ env, request }: { env: Env; request: Reque
   if (body.placeId !== null && !isPlaceId(body.placeId)) return json({ error: "Invalid place" }, 400);
 
   if (body.placeId !== null) {
-    const res = await db(env, `listings?id=eq.${target}&select=business_name,city,state&limit=1`);
-    const row = res.ok ? ((await res.json()) as { business_name: string; city: string; state: string }[])[0] : undefined;
+    const res = await db(env, `listings?id=eq.${target}&select=business_name,city,state,phone&limit=1`);
+    const row = res.ok ? ((await res.json()) as BusinessDetails[])[0] : undefined;
     if (!row) return json({ error: "Listing not found" }, 404);
     try {
-      const matches = await searchPlaces(env, `${row.business_name} ${row.city} ${row.state}`);
+      const matches = await findBusiness(env, row);
       if (!matches.some((m) => m.id === body.placeId)) return json({ error: "That business was not among the matches" }, 400);
     } catch {
       return json({ error: "Google search failed" }, 502);
