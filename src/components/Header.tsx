@@ -20,7 +20,7 @@ export function Header() {
     await getSupabaseBrowser().auth.signOut();
     navigate("/");
   }
-  const isActive = (href: string) => (href.includes("#") ? pathname === "/" && hash === href.slice(1) : href === "/" ? pathname === "/" && !hash : pathname.startsWith(href));
+  const isActive = (href: string) => (href.includes("#") ? pathname === href.split("#")[0] && hash === `#${href.split("#")[1]}` : href === "/" ? pathname === "/" && !hash : pathname.startsWith(href));
   const utility = "inline-flex items-center gap-1.5 text-slate-200 hover:text-white";
   // The logo already links home.
   const menu = items.filter((item) => item.href !== "/");

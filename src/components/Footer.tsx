@@ -8,8 +8,9 @@ import { servicePages, servicePath } from "@/config/serviceContent";
 import { locations } from "@/config/locations";
 
 const company = [
-  { label: "How It Works", href: "/#how-it-works" },
-  { label: "FAQ", href: "/#faq" },
+  { label: "How It Works", href: "/about#how-it-works" },
+  { label: "FAQ", href: "/about#faq" },
+  { label: "About Us", href: "/about" },
   { label: "Contractor Directory", href: "/directory" },
   { label: "List Your Business", href: "/directory/add" },
   { label: "Pricing for Contractors", href: "/pricing" },
