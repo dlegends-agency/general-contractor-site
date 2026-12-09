@@ -1,8 +1,10 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { MapPin, Search } from "lucide-react";
 import { buttonClass } from "@/components/ui/Button";
 import { ConnectDialog } from "@/components/home/ConnectDialog";
-import { services } from "@/config/services";
+import { services, type JobType } from "@/config/services";
+import { LEAD_FORM_ID, onOpenLeadDialog, preselectIssue } from "@/lib/lead-events";
 import type { Listing } from "@/lib/types";
 
 const ListingMap = lazy(() => import("@/components/home/ListingMap"));
@@ -24,7 +26,17 @@ const field = "w-full bg-transparent px-4 py-3.5 text-base text-slate-700 outlin
 
 /** Opener: a "Let us connect you" band, then a map with a pin for each shown contractor and a search bar over it. */
 export function MapHero({ listings, filters, cities, onChange }: Props) {
-  const [open, setOpen] = useState(false);
+  const { hash } = useLocation();
+  // A link to /#lead-form opens the pop-up on arrival.
+  const [open, setOpen] = useState(() => hash === `#${LEAD_FORM_ID}`);
+  const issue = useRef<JobType | undefined>(undefined);
+  // Any "request a contractor" button on the site opens the pop-up here.
+  useEffect(() => onOpenLeadDialog((i) => { issue.current = i; setOpen(true); }), []);
+  // The form mounts with the pop-up, so hand it the chosen issue once it is there.
+  useEffect(() => {
+    if (open && issue.current) preselectIssue(issue.current);
+    issue.current = undefined;
+  }, [open]);
   const set = (key: keyof MapFilters, value: string) => onChange({ ...filters, [key]: value });
   return (
     <section aria-labelledby="map-hero-title">
