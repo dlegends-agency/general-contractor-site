@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
 import { MapPin, Search } from "lucide-react";
 import { buttonClass } from "@/components/ui/Button";
@@ -8,6 +8,10 @@ import { LEAD_FORM_ID, onOpenLeadDialog, preselectIssue } from "@/lib/lead-event
 import type { Listing } from "@/lib/types";
 
 const ListingMap = lazy(() => import("@/components/home/ListingMap"));
+
+const noSubscribe = () => () => {};
+/** False while the page is pre-rendered on the server and during hydration, true in the browser afterwards. */
+const useIsClient = () => useSyncExternalStore(noSubscribe, () => true, () => false);
 
 export interface MapFilters {
   q: string;
@@ -26,6 +30,7 @@ const field = "w-full bg-transparent px-4 py-3.5 text-base text-slate-700 outlin
 
 /** Opener: a "Let us connect you" band, then a map with a pin for each shown contractor and a search bar over it. */
 export function MapHero({ listings, filters, cities, onChange }: Props) {
+  const isClient = useIsClient();
   const { hash } = useLocation();
   // A link to /#lead-form opens the pop-up on arrival.
   const [open, setOpen] = useState(() => hash === `#${LEAD_FORM_ID}`);
@@ -47,9 +52,14 @@ export function MapHero({ listings, filters, cities, onChange }: Props) {
       </div>
 
       <div className="relative h-[34rem] bg-slate-200 sm:h-[38rem]">
-        <Suspense fallback={<p className="p-6 text-slate-600">Loading map…</p>}>
-          <ListingMap listings={listings} />
-        </Suspense>
+        {/* The map needs the browser, so the server page and the first client render show the same placeholder. */}
+        {isClient ? (
+          <Suspense fallback={<p className="p-6 text-slate-600">Loading map…</p>}>
+            <ListingMap listings={listings} />
+          </Suspense>
+        ) : (
+          <p className="p-6 text-slate-600">Loading map…</p>
+        )}
         <form role="search" onSubmit={(e) => e.preventDefault()}
           className="absolute inset-x-3 bottom-6 z-[500] mx-auto grid max-w-4xl overflow-hidden rounded-2xl bg-white shadow-xl ring-8 ring-white/40 sm:grid-cols-[1.2fr_1fr_1fr_auto] sm:rounded-full">
           <label className="relative flex items-center">
