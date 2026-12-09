@@ -61,7 +61,7 @@ export default function MapHomePage() {
                 <p className="rounded-2xl border border-slate-200 bg-white p-10 text-center font-semibold text-navy">No businesses match your search.</p>
               ) : (
                 <>
-                  <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     {shown.slice(0, count).map((l) => <ListingCard key={l.id} listing={l} placement="directory" />)}
                   </ul>
                   {shown.length > count && (

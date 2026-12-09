@@ -37,7 +37,7 @@ export function IssueStep({ form }: { form: F }) {
   return (
     <div className="space-y-7">
       <CheckboxCards legend="What kind of work do you need?" hint="Select all that apply." name="issues" options={JOB_TYPES} icons={issueIcons}
-        value={issues} onChange={(next) => setValue("issues", next as typeof issues, { shouldValidate: true, shouldDirty: true, shouldTouch: true })} error={errors.issues?.message} />
+        columns="sm:grid-cols-3" value={issues} onChange={(next) => setValue("issues", next as typeof issues, { shouldValidate: true, shouldDirty: true, shouldTouch: true })} error={errors.issues?.message} />
       <RadioCards legend="How urgently do you need help?" name="urgency" options={URGENCY_OPTIONS} icons={urgencyIcons} variant="pills"
         urgent={["Immediately"]} register={register("urgency")} error={errors.urgency?.message} columns="grid-cols-1 sm:grid-cols-3" />
       <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">

@@ -19,7 +19,7 @@ export function ConnectDialog({ open, onClose }: { open: boolean; onClose: () =>
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto bg-navy/70 p-4 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="connect-title" className="relative my-6 w-full max-w-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="connect-title" className="relative my-6 w-full max-w-3xl">
         <button type="button" onClick={onClose} aria-label="Close" className="absolute -top-3 -right-3 z-10 rounded-full bg-white p-2 text-navy shadow-lg hover:bg-slate-100">
           <X className="size-5" aria-hidden />
         </button>
