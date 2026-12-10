@@ -1,0 +1,27 @@
+{
+  // There is no TypeScript in the server — this config exists only to run tsc as a
+  // linter over plain JavaScript with JSDoc: a name imported that the module does
+  // not export, a function called with the wrong arguments, a property read off
+  // the wrong shape. strict is deliberately off; a check that reports hundreds of
+  // "possibly undefined" lines buries the real findings.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+
+    "strict": false,
+    "noImplicitAny": false,
+    "noImplicitThis": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["**/*.js"],
+  "exclude": ["node_modules"]
+}

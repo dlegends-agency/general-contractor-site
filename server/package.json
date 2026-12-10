@@ -1,0 +1,34 @@
+{
+  "name": "@general-contractor-site/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone API and Postgres schema for the contractor site, replacing the Supabase backend piece by piece",
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "migrate": "node db/migrate.js",
+    "migrate:status": "node db/migrate.js --status",
+    "seed": "node db/seed.js",
+    "translate": "node scripts/translate-supabase.js",
+    "test": "node --test \"test/unit/**/*.test.js\"",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "dotenv": "^16.4.5",
+    "hono": "^4.6.14",
+    "pg": "^8.13.1",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
+    "typescript": "^5.7.2"
+  }
+}
