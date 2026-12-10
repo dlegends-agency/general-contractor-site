@@ -126,7 +126,12 @@ export function asUser(user, fn, opts = {}) {
             "SELECT set_config('app.user_id', $1, true), set_config('app.user_email', $2, true), set_config('app.role', $3, true)",
             [user?.id || "", user?.email || "", role],
         );
-        if (opts.enforceRls) await client.query(`SET LOCAL ROLE ${role === "service_role" ? "service_role" : role}`);
+        // `role` is one of three literals (checked here, not trusted from the type),
+        // so interpolating it is safe; SET ROLE takes no bind parameters.
+        if (opts.enforceRls) {
+            if (!["anon", "authenticated", "service_role"].includes(role)) throw new Error(`unknown role ${role}`);
+            await client.query(`SET LOCAL ROLE ${role}`);
+        }
         return fn(client);
     });
 }
